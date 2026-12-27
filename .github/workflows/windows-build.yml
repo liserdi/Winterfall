@@ -18,7 +18,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Reassemble and verify Stage 09 source
+      - name: Reassemble and verify Stage 09 base source
         shell: pwsh
         run: |
           $parts = Get-ChildItem ".github/source" -Filter "stage09-*.b64" | Sort-Object Name
@@ -40,56 +40,64 @@ jobs:
             "stage09-12.b64" = "373f2feb91ee8690a0f10126c234cbd35bf49195e4e60d74b6e2d719735f91a0"
           }
 
-          $mismatches = @()
           foreach ($name in ($expected.Keys | Sort-Object)) {
             $fragment = Join-Path ".github/source" $name
-            if (!(Test-Path $fragment)) {
-              $mismatches += "$name is missing"
-              continue
-            }
+            if (!(Test-Path $fragment)) { throw "Missing Stage 09 source fragment: $name" }
             $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Host "$name $actual"
-            if ($actual -ne $expected[$name]) {
-              $mismatches += "$name expected $($expected[$name]) actual $actual"
-            }
-          }
-          if ($mismatches.Count -gt 0) {
-            $mismatches | ForEach-Object { Write-Host $_ }
-            throw "Stage 09 source fragment validation failed."
+            if ($actual -ne $expected[$name]) { throw "Stage 09 fragment checksum mismatch: $name" }
           }
 
-          $base64 = ($parts | ForEach-Object {
-            [System.IO.File]::ReadAllText($_.FullName).Trim()
-          }) -join ""
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
           $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($hash -ne "c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79") {
-            throw "Stage 09 archive checksum mismatch: $hash"
+            throw "Stage 09 base archive checksum mismatch: $hash"
           }
 
-          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source"
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
           New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
           if (!(Test-Path (Join-Path $extractPath "CMakeLists.txt"))) {
-            throw "CMakeLists.txt not found in extracted Stage 09 source."
+            throw "CMakeLists.txt not found in Stage 09 base source."
           }
           "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
 
-      - name: Package verified source for inspection
+      - name: Apply and verify Stage 10 stability patch
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.zip"
-          Compress-Archive -Path "$env:SOURCE_ROOT\*" -DestinationPath $sourceZip
-          "SOURCE_ZIP=$sourceZip" >> $env:GITHUB_ENV
+          $parts = Get-ChildItem ".github/source" -Filter "stage10-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 7) {
+            throw "Expected 7 Stage 10 patch fragments, found $($parts.Count)."
+          }
+          $expected = @{
+            "stage10-01.b64" = "dfda0cdf24955711d43e1e796091722a560dc438a1808a60abbc3fe9a11459b1"
+            "stage10-02.b64" = "bdfb445eabc7955be5a497dbcd8833a057ff033f5a7e8600fbd36291c8fa0424"
+            "stage10-03.b64" = "b158c76d0ff8c6db0984d4ab535532afff020f81f16043fd8ae95eeeb384f53e"
+            "stage10-04.b64" = "832c3a055ae9fefe3ac10bbe4418c559768d060f8506513b3444d52c6b07b041"
+            "stage10-05.b64" = "b96154f360c2c6fd03c214777c945abfedc056d407dc61c67bdcabcf1aca8a4e"
+            "stage10-06.b64" = "4529cb44ddfa4ff824a7de4e1f168363d4025e7e9699a3887aff82ade99b5fcd"
+            "stage10-07.b64" = "a82ad4dcf3b4850494b14de7798625be2cd9177dd53568c512f40546212b3d70"
+          }
+          foreach ($name in ($expected.Keys | Sort-Object)) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 10 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 10 fragment checksum mismatch: $name" }
+          }
 
-      - name: Upload source inspection artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Winterfall-source-inspection
-          path: ${{ env.SOURCE_ZIP }}
-          if-no-files-found: error
-          retention-days: 3
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage10_Patch.tar.gz"
+          [System.IO.File]::WriteAllBytes($patchPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $patchPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db") {
+            throw "Stage 10 patch archive checksum mismatch: $hash"
+          }
+
+          tar -xzf $patchPath -C "$env:SOURCE_ROOT"
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/diagnostics.cpp"))) {
+            throw "Stage 10 diagnostics source was not applied."
+          }
 
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
@@ -112,4 +120,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.7.0 — source inspection build; no runtime changes."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.8.0 — Stability Update: corrected tray menu host, improved capture compatibility, utility-window z-order handling, crash diagnostics, and emergency overlay toggle."
