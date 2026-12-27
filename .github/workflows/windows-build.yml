@@ -178,10 +178,10 @@ jobs:
         shell: pwsh
         run: |
           $expected = [ordered]@{
-            "stage13-01.b64" = "899bcb58ee5ad9d5a9bcce1b1567876480f8de2d8b7725afc8669589afcda7bd"
-            "stage13-02.b64" = "5e44707b869120e8677ce98cb1d30de8b332b885e61705d286e9f8a19bfe9f05"
-            "stage13-03.b64" = "4b2c81b11a1659fa7a0f2fa5c1c00d0b6c733c89c88b573e0f0a7066985d8acf"
-            "stage13-04.b64" = "1c54c5c8deae9dfeef4a2ba8fb936998a65754e922a2913746256a6aff26a6e4"
+            "stage13-01.b64" = "b79b60107af87a8200d0c8c9528e3d948b1c5b5ff4990c2623e33472f6fabe9e"
+            "stage13-02.b64" = "a7f8d5083c48dee54ce93bcff4cb0ff5f851c872b61d0b1f1c32adf1b6a98834"
+            "stage13-03.b64" = "0854a33bba3d0acc62e5db1457404bdc028742e60447b3ce0d1435fd8dfd78a7"
+            "stage13-04.b64" = "cbc02f2a549d4029947a6e4533639628b7fc59710d1e0a44bfe13bf428e5cd3d"
           }
           $base64 = ""
           foreach ($name in $expected.Keys) {
@@ -194,7 +194,7 @@ jobs:
           $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff.gz"
           [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "228ae43e0696e838ed65974da67ad553d068d8009237ad9aa4f7992b9dadb0b8") {
+          if ($hash -ne "c3c60ea78242c0c4020e1d3cfee167052de8ed389604c7df8f664aad50d8db96") {
             throw "Stage 13 patch archive checksum mismatch: $hash"
           }
           $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff"
