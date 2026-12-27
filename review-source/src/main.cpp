@@ -220,9 +220,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             UINT capturedStride = 0;
 
             uint32_t deviceGeneration = overlay.DeviceGeneration();
+            // True when both the device and the snow brushes are ready to draw.
             const auto synchronizeRenderResources = [&]() -> bool {
+                if (!overlay.TryRecoverDevice()) return false;
                 if (overlay.DeviceGeneration() == deviceGeneration) return true;
-                if (!snow.RecreateRenderResources(overlay.Context())) return false;
+                if (!snow.RecreateRenderResources(overlay.Context())) {
+                    overlay.MarkDeviceLost();
+                    return false;
+                }
                 deviceGeneration = overlay.DeviceGeneration();
                 return true;
             };
@@ -348,21 +353,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                     snow.SetSurfaces(CollectAllSurfaces(monitors, updated));
                 }
 
-                if (!synchronizeRenderResources()) {
-                    ShowStartupError(L"Не вдалося відновити графічні ресурси після зміни відеопристрою.");
-                    break;
-                }
-
-                const RECT screen = overlay.ScreenBounds();
-                snow.Update(dt, screen.right - screen.left, screen.bottom - screen.top);
                 bool framePresented = false;
-                if (overlay.BeginFrame()) {
-                    snow.Render(overlay.Context());
-                    framePresented = overlay.EndFrame();
-                    if (!synchronizeRenderResources()) {
-                        ShowStartupError(L"Не вдалося відновити графічні ресурси після втрати пристрою.");
-                        break;
+                if (synchronizeRenderResources()) {
+                    const RECT screen = overlay.ScreenBounds();
+                    snow.Update(dt, screen.right - screen.left, screen.bottom - screen.top);
+                    if (overlay.BeginFrame()) {
+                        snow.Render(overlay.Context());
+                        framePresented = overlay.EndFrame();
                     }
+                }
+                if (!framePresented) {
+                    // Nothing paced this iteration, so wait without blocking messages.
+                    MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
                 }
 
                 if (framePresented) ++framesInWindow;

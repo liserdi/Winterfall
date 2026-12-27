@@ -296,7 +296,7 @@ void OverlayWindow::ReleaseDeviceResources() noexcept {
 }
 
 bool OverlayWindow::BeginFrame() noexcept {
-    if (!d2dContext_) return false;
+    if (recovery_.IsLost() || !d2dContext_) return false;
     d2dContext_->BeginDraw();
     d2dContext_->SetTransform(D2D1::Matrix3x2F::Identity());
     d2dContext_->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
@@ -305,29 +305,43 @@ bool OverlayWindow::BeginFrame() noexcept {
 
 bool OverlayWindow::EndFrame() noexcept {
     if (!d2dContext_ || !swapChain_) return false;
+    const wchar_t* operation = L"Direct2D EndDraw";
     HRESULT hr = d2dContext_->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED ||
-        hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG) {
-        WinterfallLogHresult(L"Direct2D EndDraw", hr);
-        if (d3dDevice_) WinterfallLogHresult(L"D3D11 device removed reason", d3dDevice_->GetDeviceRemovedReason());
-        const bool restored = CreateDeviceResources();
-        WinterfallLog(restored ? L"Graphics resources recreated after EndDraw failure"
-                               : L"FATAL: could not recreate graphics resources after EndDraw failure");
-        return restored;
+    if (SUCCEEDED(hr)) {
+        operation = L"DXGI Present";
+        hr = swapChain_->Present(1, 0);
     }
-    if (FAILED(hr)) return false;
+    if (SUCCEEDED(hr)) return true;
 
-    hr = swapChain_->Present(1, 0);
-    if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET ||
-        hr == DXGI_ERROR_DEVICE_HUNG) {
-        WinterfallLogHresult(L"DXGI Present", hr);
-        if (d3dDevice_) WinterfallLogHresult(L"D3D11 device removed reason", d3dDevice_->GetDeviceRemovedReason());
-        const bool restored = CreateDeviceResources();
-        WinterfallLog(restored ? L"Graphics resources recreated after Present failure"
-                               : L"FATAL: could not recreate graphics resources after Present failure");
-        return restored;
+    const HRESULT removedReason = d3dDevice_ ? d3dDevice_->GetDeviceRemovedReason() : S_OK;
+    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED ||
+        hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG ||
+        FAILED(removedReason)) {
+        WinterfallLogHresult(operation, hr);
+        if (FAILED(removedReason)) WinterfallLogHresult(L"D3D11 device removed reason", removedReason);
+        MarkDeviceLost();
     }
-    return SUCCEEDED(hr);
+    return false;
+}
+
+void OverlayWindow::MarkDeviceLost() noexcept {
+    if (!recovery_.IsLost()) WinterfallLog(L"Graphics device lost, recovery started");
+    recovery_.MarkLost();
+}
+
+bool OverlayWindow::TryRecoverDevice() noexcept {
+    if (!recovery_.IsLost()) return true;
+    if (!recovery_.BeginAttempt(DeviceRecovery::Clock::now())) return false;
+    if (!CreateDeviceResources()) {
+        // Log only the first failure so a long outage does not flood the log.
+        if (recovery_.Attempts() == 1) {
+            WinterfallLog(L"Graphics recovery failed, retrying in the background");
+        }
+        return false;
+    }
+    recovery_.Succeeded();
+    WinterfallLog(L"Graphics resources recreated");
+    return true;
 }
 
 bool OverlayWindow::RefreshVirtualScreen() noexcept {
@@ -347,7 +361,12 @@ bool OverlayWindow::RefreshVirtualScreen() noexcept {
         screenBounds_.bottom - screenBounds_.top,
         SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
-    if (!swapChain_ || !d2dContext_) return CreateDeviceResources();
+    // A lost device is rebuilt by TryRecoverDevice with the new bounds.
+    if (recovery_.IsLost()) return true;
+    if (!swapChain_ || !d2dContext_) {
+        MarkDeviceLost();
+        return true;
+    }
 
     d2dContext_->SetTarget(nullptr);
     targetBitmap_.Reset();
@@ -357,7 +376,7 @@ bool OverlayWindow::RefreshVirtualScreen() noexcept {
         static_cast<UINT>(screenBounds_.bottom - screenBounds_.top),
         DXGI_FORMAT_B8G8R8A8_UNORM,
         0);
-    if (FAILED(hr) || !CreateTargetBitmap()) return CreateDeviceResources();
+    if (FAILED(hr) || !CreateTargetBitmap()) MarkDeviceLost();
     return true;
 }
 

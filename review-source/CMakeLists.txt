@@ -64,6 +64,11 @@ if(BUILD_TESTING)
     target_compile_features(test_surface_tracker PRIVATE cxx_std_17)
     target_include_directories(test_surface_tracker PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
+    add_executable(test_device_recovery tests/test_device_recovery.cpp)
+    target_compile_features(test_device_recovery PRIVATE cxx_std_17)
+    target_include_directories(test_device_recovery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+    add_test(NAME device_recovery COMMAND test_device_recovery)
     add_test(NAME hud_detector COMMAND test_hud_detector)
     add_test(NAME surface_tracker COMMAND test_surface_tracker)
 endif()

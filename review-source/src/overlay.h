@@ -7,6 +7,8 @@
 #define NOMINMAX
 #endif
 
+#include "device_recovery.h"
+
 #include <windows.h>
 #include <cstdint>
 #include <d2d1_1.h>
@@ -29,6 +31,10 @@ public:
     bool BeginFrame() noexcept;
     bool EndFrame() noexcept;
     bool RefreshVirtualScreen() noexcept;
+    bool IsDeviceLost() const noexcept { return recovery_.IsLost(); }
+    void MarkDeviceLost() noexcept;
+    // Recreates a lost device when a retry is due. True when the device is usable.
+    bool TryRecoverDevice() noexcept;
     void EnsureTopmost() noexcept;
     void SetTopmost(bool enabled) noexcept;
     void SetBelowWindow(HWND foregroundWindow) noexcept;
@@ -53,6 +59,7 @@ private:
     ATOM classAtom_ = 0;
     RECT screenBounds_{0, 0, 1, 1};
     uint32_t deviceGeneration_ = 0;
+    DeviceRecovery recovery_;
     bool visible_ = false;
     bool topmost_ = true;
 
