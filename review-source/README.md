@@ -1,39 +1,21 @@
-# Winterfall 0.9.0 — Persistent Surface Tracking
+# Winterfall — Development branch
 
-Winterfall is a native Windows desktop snowfall overlay. It runs independently of other applications and does not modify game files, read application memory, inject DLLs, or use app-specific APIs.
+This branch contains the next set of changes after the stable `main` baseline. It is intended for testing and review; it is not a stable release.
 
-## Persistent surface tracking
+## Changes under development
 
-- Automatic UI edges receive stable IDs per monitor.
-- New edges require repeated detection; confirmed edges survive short detector dropouts.
-- Small geometry changes are smoothed, and snow profiles are bound to surface IDs rather than guessed from coordinates.
-- This is still visual/geometric detection, not semantic UI recognition.
+- **Stage 12 — graphics recovery:** paced recovery after Direct3D device loss, without a busy loop.
+- **Stage 13 — snow and surface tracking:** smooth, continuous snow accumulation instead of visible square cells; detected surface identities reset when the foreground window changes, preventing a surface from being carried between unrelated windows.
+- Existing external-overlay restrictions remain unchanged: no DLL injection, process-memory access, game-file modification, or game-specific APIs.
 
-## Stability and desktop integration
+## Verification status
 
-- The notification-area icon now uses a dedicated hidden host window and the modern notification callback protocol.
-- Right-click opens a working context menu with pause, snow visibility, status, and exit controls.
-- `Ctrl + Shift + F10` temporarily hides or restores the snow overlay. `Ctrl + Shift + Pause` pauses the snowfall; `Ctrl + Shift + End` exits the application.
-- The overlay is moved directly behind Task Manager, Windows Snipping Tool, ScreenClippingHost, ShareX, Greenshot, and OBS when one of them is the foreground window. It returns above normal apps when focus leaves those tools.
-- The overlay no longer applies `WDA_EXCLUDEFROMCAPTURE`, so Windows screenshot and recording tools can include the snow.
-- Internal GDI capture no longer uses `CAPTUREBLT`, keeping layered overlay content out of the detector image.
-- Device-loss events and unhandled exceptions are written to `%LOCALAPPDATA%\Winterfall\Logs\winterfall.log`.
+The Windows x64 build and all three native regression tests passed in GitHub Actions for the current development snapshot. Visual/runtime testing on the target laptop is still pending.
 
-## Existing snowfall features
+Do not treat this branch as a stable release until that runtime check is complete.
 
-- Snow renders across the full virtual desktop, including browsers, chat apps, and games.
-- Desktop capture uses the Windows desktop DC (GDI), independently for each connected monitor.
-- Surface detection favours continuous panel borders attached to screen edges and clearly framed rectangular panels.
-- Short text strokes, number glyphs, and isolated scene contours are filtered out.
-- Desktop analysis runs once per second, independently of animation.
-- Snow accumulation is preserved when detected surfaces move slightly.
+## Repository layout
 
-## Limitations
-
-Surface detection is visual and geometric, not semantic. It cannot know with certainty whether a line is a UI element. Very unusual, borderless, or centrally placed controls may be missed; some HUD bars near screen edges can still be treated as surfaces. Exclusive full-screen apps can cover external overlays; borderless windowed mode is recommended.
-
-The stability update has been compiled by Windows CI but still needs runtime validation on the user's device, especially when opening Task Manager and using screen capture tools.
-
-## Build
-
-GitHub Actions builds the Windows x64 executable. No local compiler, CMake, or Python installation is required.
+- `review-source/` — readable source reconstructed from the verified source fragments and patch stages.
+- `.github/source/` — versioned, checksum-verified source and patch fragments used by the Windows build workflows.
+- `.github/workflows/` — source restoration, compilation, and test automation.
