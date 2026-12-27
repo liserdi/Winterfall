@@ -1,3 +1,4 @@
+# Stage 13 fragment 03 fixed; checksum is verified by the restoration step.
 # Stage 13 archive fragment 03 checksum corrected; keep this workflow as the restoration source.
 name: Prepare restored source for Claude audit
 
