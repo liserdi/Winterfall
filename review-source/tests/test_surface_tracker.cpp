@@ -70,6 +70,14 @@ int main() {
     active = expiryTracker.Update({});
     Require(active.empty(), "surface is removed after the grace period");
 
+    // A foreground-window change resets surface identity but keeps IDs unique.
+    tracker.Reset();
+    active = tracker.Update({Edge(100, 420, 160)});
+    Require(active.empty(), "reset tracker requires fresh confirmation");
+    active = tracker.Update({Edge(100, 420, 160)});
+    Require(active.size() == 1, "surface is reacquired after reset");
+    Require(active.front().id != stableId, "reset does not recycle a previous surface ID");
+
     std::cout << "surface tracker checks passed\n";
     return 0;
 }

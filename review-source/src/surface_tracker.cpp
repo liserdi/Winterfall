@@ -136,7 +136,6 @@ std::vector<HudSurfaceCandidate> HudSurfaceTracker::Update(
 
 void HudSurfaceTracker::Reset() noexcept {
     tracks_.clear();
-    nextId_ = 1;
 }
 
 std::size_t HudSurfaceTracker::ActiveCount() const noexcept {

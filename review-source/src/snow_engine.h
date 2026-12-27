@@ -51,6 +51,9 @@ private:
         SnowSurface bounds;
         std::vector<float> heights;
         std::vector<float> relaxed;
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> fillGeometry;
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> topGeometry;
+        bool geometryDirty = true;
     };
 
     void Respawn(Flake& flake, int screenWidth, int screenHeight, bool aboveScreen);

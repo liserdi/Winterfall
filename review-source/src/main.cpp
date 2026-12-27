@@ -210,6 +210,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_F10) != FALSE;
             bool userOverlayVisible = true;
             HWND currentUtilityWindow = nullptr;
+            HWND currentSurfaceWindow = nullptr;
             auto lastUtilityWindowCheck = Clock::now() - std::chrono::seconds(1);
 
             std::vector<MonitorState> monitors = MakeMonitorStates(EnumerateMonitors());
@@ -272,6 +273,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 auto now = Clock::now();
                 if (now - lastUtilityWindowCheck >= std::chrono::milliseconds(250)) {
                     lastUtilityWindowCheck = now;
+                    HWND foreground = GetForegroundWindow();
+                    HWND surfaceWindow = nullptr;
+                    if (foreground && foreground != overlay.Hwnd()) {
+                        surfaceWindow = GetAncestor(foreground, GA_ROOT);
+                        if (!surfaceWindow) surfaceWindow = foreground;
+                    }
+                    if (surfaceWindow != currentSurfaceWindow) {
+                        currentSurfaceWindow = surfaceWindow;
+                        // A detected ledge belongs to the window that produced it.
+                        // Do not let browser/toolbars at the same screen coordinates
+                        // become "surfaces" in an unrelated foreground window.
+                        for (auto& monitor : monitors) {
+                            monitor.tracker.Reset();
+                            monitor.surfaces.clear();
+                        }
+                        snow.SetSurfaces(CollectAllSurfaces(monitors, overlay.ScreenBounds()));
+                    }
                     const HWND utilityWindow = GetForegroundUtilityWindow();
                     if (utilityWindow != currentUtilityWindow) {
                         currentUtilityWindow = utilityWindow;

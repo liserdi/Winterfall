@@ -8,6 +8,26 @@
 
 namespace {
 constexpr float kPi = 3.14159265358979323846f;
+
+void AddSmoothSegments(ID2D1GeometrySink* sink,
+                       const std::vector<D2D1_POINT_2F>& points) noexcept {
+    if (!sink || points.size() < 2) return;
+    for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+        const auto& p0 = points[i];
+        const auto& p1 = points[i + 1];
+        const auto& previous = i == 0 ? points[i] : points[i - 1];
+        const auto& next = i + 2 < points.size() ? points[i + 2] : points[i + 1];
+        D2D1_BEZIER_SEGMENT segment{};
+        segment.point1 = D2D1::Point2F(
+            p0.x + (p1.x - previous.x) / 6.0f,
+            p0.y + (p1.y - previous.y) / 6.0f);
+        segment.point2 = D2D1::Point2F(
+            p1.x - (next.x - p0.x) / 6.0f,
+            p1.y - (next.y - p0.y) / 6.0f);
+        segment.point3 = p1;
+        sink->AddBezier(segment);
+    }
+}
 }
 
 std::size_t SnowEngine::HeightCellCount(float width) {
@@ -139,29 +159,51 @@ void SnowEngine::SetSurfaces(const std::vector<SnowSurface>& surfaces) {
 
 void SnowEngine::DepositSnow(SurfaceState& surface, float xLocal, float amount) {
     if (surface.heights.empty() || xLocal < 0.0f) return;
-    const auto index = static_cast<std::size_t>(xLocal / kCellWidth);
-    if (index >= surface.heights.size()) return;
-    surface.heights[index] = std::min(kMaxSnowHeight, surface.heights[index] + amount);
+    if (amount <= 0.0f) return;
+    const float position = xLocal / kCellWidth - 0.5f;
+    bool changed = false;
+    const auto add = [&](std::size_t index, float weight) {
+        if (weight <= 0.0f || index >= surface.heights.size()) return;
+        const float previous = surface.heights[index];
+        surface.heights[index] = std::min(
+            kMaxSnowHeight, previous + amount * weight);
+        changed = changed || surface.heights[index] > previous;
+    };
+    if (position <= 0.0f) {
+        add(0, 1.0f);
+    } else if (position >= static_cast<float>(surface.heights.size() - 1)) {
+        add(surface.heights.size() - 1, 1.0f);
+    } else {
+        const auto left = static_cast<std::size_t>(position);
+        const float fraction = position - static_cast<float>(left);
+        add(left, 1.0f - fraction);
+        add(left + 1, fraction);
+    }
+    if (changed) surface.geometryDirty = true;
 }
 
 void SnowEngine::RelaxSnow(SurfaceState& surface, float deltaSeconds) {
     if (surface.heights.size() < 3) return;
     surface.relaxed = surface.heights;
-    constexpr float repose = 2.2f;
-    const float transferRate = 0.10f * std::min(deltaSeconds, 0.8f);
+    constexpr float repose = 0.9f;
+    const float transferRate = 1.2f * std::min(deltaSeconds, 0.033f);
+    bool changed = false;
     for (std::size_t i = 0; i + 1 < surface.heights.size(); ++i) {
         const float difference = surface.heights[i] - surface.heights[i + 1];
         if (difference > repose) {
             const float transfer = (difference - repose) * transferRate;
             surface.relaxed[i] -= transfer;
             surface.relaxed[i + 1] += transfer;
+            changed = changed || transfer > 0.001f;
         } else if (difference < -repose) {
             const float transfer = (-difference - repose) * transferRate;
             surface.relaxed[i] += transfer;
             surface.relaxed[i + 1] -= transfer;
+            changed = changed || transfer > 0.001f;
         }
     }
     for (float& value : surface.relaxed) value = std::clamp(value, 0.0f, kMaxSnowHeight);
+    if (changed) surface.geometryDirty = true;
     surface.heights.swap(surface.relaxed);
 }
 
@@ -216,24 +258,66 @@ void SnowEngine::Update(float deltaSeconds, int screenWidth, int screenHeight) {
 void SnowEngine::Render(ID2D1DeviceContext* context) {
     if (!context || !flakeBrush_ || !snowFillBrush_ || !snowCrustBrush_) return;
 
-    for (const auto& surface : surfaces_) {
-        for (std::size_t i = 0; i < surface.heights.size(); ++i) {
-            const float height = surface.heights[i];
-            if (height < 0.10f) continue;
-            const float x0 = surface.bounds.left + static_cast<float>(i) * kCellWidth;
-            const float x1 = std::min(surface.bounds.right, x0 + kCellWidth + 1.0f);
-            const float y0 = surface.bounds.y - height;
-            const D2D1_ROUNDED_RECT mound{
-                D2D1::RectF(x0, y0, x1, surface.bounds.y + 1.0f),
-                2.0f, std::min(2.0f, height * 0.45f)
-            };
-            snowFillBrush_->SetOpacity(0.88f);
-            context->FillRoundedRectangle(mound, snowFillBrush_.Get());
-            snowCrustBrush_->SetOpacity(0.46f + std::min(0.48f, height / 28.0f));
-            context->DrawLine(D2D1::Point2F(x0 + 0.6f, y0 + 0.35f),
-                              D2D1::Point2F(x1 - 0.6f, y0 + 0.35f),
-                              snowCrustBrush_.Get(), 0.8f);
+    Microsoft::WRL::ComPtr<ID2D1Factory> factory;
+    context->GetFactory(factory.GetAddressOf());
+    if (!factory) return;
+
+    for (auto& surface : surfaces_) {
+        if (surface.heights.empty()) continue;
+        float maxHeight = 0.0f;
+        for (const float height : surface.heights) maxHeight = std::max(maxHeight, height);
+        if (maxHeight < 0.10f) continue;
+
+        if (surface.geometryDirty || !surface.fillGeometry || !surface.topGeometry) {
+            surface.fillGeometry.Reset();
+            surface.topGeometry.Reset();
+            std::vector<D2D1_POINT_2F> points;
+            points.reserve(surface.heights.size());
+            for (std::size_t i = 0; i < surface.heights.size(); ++i) {
+                const float x = std::min(
+                    surface.bounds.right,
+                    surface.bounds.left + (static_cast<float>(i) + 0.5f) * kCellWidth);
+                points.push_back(D2D1::Point2F(x, surface.bounds.y - surface.heights[i]));
+            }
+
+            Microsoft::WRL::ComPtr<ID2D1PathGeometry> fillGeometry;
+            Microsoft::WRL::ComPtr<ID2D1GeometrySink> fillSink;
+            HRESULT hr = factory->CreatePathGeometry(fillGeometry.GetAddressOf());
+            if (SUCCEEDED(hr)) hr = fillGeometry->Open(fillSink.GetAddressOf());
+            if (SUCCEEDED(hr)) {
+                fillSink->BeginFigure(
+                    D2D1::Point2F(surface.bounds.left, surface.bounds.y),
+                    D2D1_FIGURE_BEGIN_FILLED);
+                fillSink->AddLine(points.front());
+                AddSmoothSegments(fillSink.Get(), points);
+                fillSink->AddLine(D2D1::Point2F(surface.bounds.right, surface.bounds.y));
+                fillSink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                hr = fillSink->Close();
+            }
+
+            Microsoft::WRL::ComPtr<ID2D1PathGeometry> topGeometry;
+            Microsoft::WRL::ComPtr<ID2D1GeometrySink> topSink;
+            if (SUCCEEDED(hr)) hr = factory->CreatePathGeometry(topGeometry.GetAddressOf());
+            if (SUCCEEDED(hr)) hr = topGeometry->Open(topSink.GetAddressOf());
+            if (SUCCEEDED(hr)) {
+                topSink->BeginFigure(points.front(), D2D1_FIGURE_BEGIN_HOLLOW);
+                AddSmoothSegments(topSink.Get(), points);
+                topSink->EndFigure(D2D1_FIGURE_END_OPEN);
+                hr = topSink->Close();
+            }
+            if (SUCCEEDED(hr)) {
+                surface.fillGeometry = std::move(fillGeometry);
+                surface.topGeometry = std::move(topGeometry);
+                surface.geometryDirty = false;
+            } else {
+                continue;
+            }
         }
+
+        snowFillBrush_->SetOpacity(0.88f);
+        context->FillGeometry(surface.fillGeometry.Get(), snowFillBrush_.Get());
+        snowCrustBrush_->SetOpacity(0.46f + std::min(0.48f, maxHeight / 28.0f));
+        context->DrawGeometry(surface.topGeometry.Get(), snowCrustBrush_.Get(), 0.8f);
     }
 
     for (const auto& flake : flakes_) {
