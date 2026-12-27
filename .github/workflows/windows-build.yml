@@ -18,35 +18,31 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Reassemble and verify Stage 06 source
+      - name: Reassemble and verify Stage 08 source
         shell: pwsh
         run: |
-          $parts = Get-ChildItem ".github/source" -Filter "stage06-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 17) {
-            throw "Expected 17 Stage 06 source parts, found $($parts.Count)."
+          $parts = Get-ChildItem ".github/source" -Filter "stage08-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 9) {
+            throw "Expected 9 Stage 08 source fragments, found $($parts.Count)."
           }
           $expected = @{
-            "stage06-01.b64" = "b1d1ab367bf67960fdad4b73eac46af125a70afe34683ad95e281f130436e3ab"
-            "stage06-02.b64" = "83d937bae08ed1fa6188a9669f6597d66daf09a489255ac7099a8ce55ae014e7"
-            "stage06-03.b64" = "847aabd78851d5037eb99642d6a0c1948f8059577f658504dc58ab65eb1b2cb2"
-            "stage06-04.b64" = "ed55c1d1bd2dedf44e5cd21ba7a43df44774d4f4b85c10ef1b55fa5a8201876e"
-            "stage06-05.b64" = "46bafe865724532483784fa0d966e5207d9a25d9043c1d1ff6c9029029b8c0a2"
-            "stage06-06.b64" = "4dd015b9eec53c7a69ed86eabceef1f8bb360fe0828aed4252b7036e1ab5e42a"
-            "stage06-07.b64" = "33a28c2b93c26d74ce64647f4e1f78ab47496d64f5be989db78488cc166620d1"
-            "stage06-08.b64" = "911d42e01cd301be7343f42b6df35c5af18b39479d5d318c2e37ec2a3f4bab52"
-            "stage06-09.b64" = "443abfd566f126afeed16b127c0a5ef1b63353998bf2b6170973319152ca2255"
-            "stage06-10.b64" = "b9d84c9b8550dcbc4131ccd912cd6618d1e0ad94581078d1a8709f6505e54819"
-            "stage06-11.b64" = "ee6debb47d102ee4e1de1072d846ec07ab074c044822d72f62af2d9075972cb9"
-            "stage06-12.b64" = "7538f6f7717bfe8ee9c43ee65b2983df3683589434435051e744c8e2b47d54c3"
-            "stage06-13.b64" = "5f45c7ffe7037d7a9ae65726d2601a812b45484a94adbd10e74eb64d0bab3c78"
-            "stage06-14.b64" = "0391c68d811fdf07bb1472dc5eeab9d98ab250056c7e9ae2ebd5ab5bfe07eb58"
-            "stage06-15.b64" = "13025cd3652c22c34f2f97485b28ca9effb88cbd2543c379e96e0c0ec798b789"
-            "stage06-16.b64" = "7bd34a4659438699d0e0704280865a0f8a17579f47e3eebea0601494e122c082"
-            "stage06-17.b64" = "a61fa6e31e6d12ad8ac37680ac2dc73f21042faf4022deb142c280910e4bd321"
+            "stage08-01.b64" = "cf7916973997ff4a0d35d992e0b7d78b77873a2ad8bdbb1d34739d72b9405526"
+            "stage08-02.b64" = "a022ddc9f238d65e5a23c25f8ce2da32d552cfafedf56e8968cd4af95f1634f4"
+            "stage08-03.b64" = "8bbb8a2cfe168abe68bcd3c82f449cc5fddb4d86c45fd8b8d416ac3241cbfb0a"
+            "stage08-04a.b64" = "4c6d5f87d50937f0a7fb5e85b40036c999e9075d9c4e70dc5fbeb01437858869"
+            "stage08-04b.b64" = "71ad6b1a4a27308d9b38cf92d5281a6a93c6178e68c8ea5b98fc2274a5d7ad5e"
+            "stage08-05.b64" = "4e65a5e99d0a9255df58814c9a30e45ff98ccb0035887159eb6af5b1441f84a2"
+            "stage08-06.b64" = "3b16849127bab8e57b94eb7e6d40605fb1eee357df3c3b8a88edf87edcb31ad8"
+            "stage08-07.b64" = "60f3e962cd98b1bf5002b9d35ce3f65ea5cde69d39f402e1e4292383d4353bf9"
+            "stage08-08.b64" = "60134906f511e71fcb327019586be838dc651a82cea8e07ba7a2bbc5534d793d"
           }
           $mismatches = @()
           foreach ($name in ($expected.Keys | Sort-Object)) {
             $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) {
+              $mismatches += "$name is missing"
+              continue
+            }
             $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
             Write-Host "$name $actual"
             if ($actual -ne $expected[$name]) {
@@ -55,22 +51,24 @@ jobs:
           }
           if ($mismatches.Count -gt 0) {
             $mismatches | ForEach-Object { Write-Host $_ }
-            throw "Stage 06 contains $($mismatches.Count) damaged or misplaced fragments."
+            throw "Stage 08 source fragment validation failed."
           }
+
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
           }) -join ""
-          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage06_Source.tar.gz"
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage08_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "3828c1f59ca5e8c4c4ac2123c0589dcdead7fe13ed5f4994cd9f3da03ece573d") {
-            throw "Stage 06 archive checksum mismatch: $hash"
+          if ($hash -ne "264074ad4321f75ded2c375dede2f04e2f5669d9177b883de4316128a6b24370") {
+            throw "Stage 08 archive checksum mismatch: $hash"
           }
-          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage06_Source"
+
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage08_Source"
           New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
           if (!(Test-Path (Join-Path $extractPath "CMakeLists.txt"))) {
-            throw "CMakeLists.txt not found in extracted Stage 06 source."
+            throw "CMakeLists.txt not found in extracted Stage 08 source."
           }
           "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
 
@@ -95,4 +93,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.4.0 — universal desktop snowfall, full-monitor detection, 60 FPS target and system tray controls."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.6.0 — Windows desktop DC capture, improved UI edge detection and compositor-paced rendering."
