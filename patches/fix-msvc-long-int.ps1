@@ -16,11 +16,6 @@ $replacements = @(
         Before = "std::min(16384, rect.bottom - rect.top)"
         After = "std::min<LONG>(16384, rect.bottom - rect.top)"
     },
-    @{
-        Path = Join-Path $SourceRoot "src/snow_engine.cpp"
-        Before = "const int newWidth = std::max(0, localBounds.right - localBounds.left);"
-        After = "const int newWidth = static_cast<int>(std::max<LONG>(0, localBounds.right - localBounds.left));"
-    }
 )
 
 foreach ($item in $replacements) {
@@ -57,4 +52,4 @@ if ($matches.Count -ne 1) {
 $cmake = $cmake.Replace($before, $after)
 [System.IO.File]::WriteAllText($cmakePath, $cmake, [System.Text.UTF8Encoding]::new($false))
 
-Write-Host "Applied 3 MSVC LONG/int fixes and disabled the duplicate generated manifest."
+Write-Host "Applied 2 MSVC LONG/int fixes and disabled the duplicate generated manifest."
