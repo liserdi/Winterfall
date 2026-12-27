@@ -22,8 +22,8 @@ jobs:
         shell: pwsh
         run: |
           $parts = Get-ChildItem ".github/source" -Filter "stage05-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 6) {
-            throw "Expected 6 stage 05 source archive parts, found $($parts.Count)."
+          if ($parts.Count -ne 11) {
+            throw "Expected 11 stage 05 source archive parts, found $($parts.Count)."
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
