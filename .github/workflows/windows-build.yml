@@ -22,8 +22,8 @@ jobs:
         shell: pwsh
         run: |
           $parts = Get-ChildItem ".github/source" -Filter "stage05-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 20) {
-            throw "Expected 20 stage 05 source archive parts, found $($parts.Count)."
+          if ($parts.Count -ne 21) {
+            throw "Expected 21 stage 05 source archive parts, found $($parts.Count)."
           }
           $expected = @{
             "stage05-01-01.b64" = "0b15e99f3c87b606a127ad51d59283771f188f4b81a7447100d389d9cc28cff5"
@@ -33,7 +33,8 @@ jobs:
             "stage05-01-05.b64" = "fa72d5303800b61c3896ed893daeedeb350b9777db0233cfefba182ac0d62f79"
             "stage05-01-06a.b64" = "c3324b36290e3d191e96d3be409225f05e33394f15992019cb8211b6c025999e"
             "stage05-01-06b.b64" = "e6c7dfbd35d820ffafa8dfe29d076d718c7e6a0b556b5a122a9cb011a9381429"
-            "stage05-01-07.b64" = "6b00b66f5f3a86f12b01db50d9c1934bd6f1e0a3305a0048e6e77c9012de4db6"
+            "stage05-01-07a.b64" = "22989962f21ba3b8da7eedd780934c3e7aab178ceb6b7019123202b6deb9c672"
+            "stage05-01-07b.b64" = "681d25877aa547d04458090bb5fd159ef7b5e8e7102ef05aca02c0069893cd2d"
             "stage05-01-08a.b64" = "e11ab9056a3d7b9300c0c04ee06f8d21900fd36607249fba41d3aa35cd27f9eb"
             "stage05-01-08b.b64" = "a5daf0a26d1b04277c13fe17aef913cddd3232372dd1edf50f5e7469dd2c6225"
             "stage05-02.b64" = "6b77911aedee7cf9862e86c4373532346e30f5da9d0f9103dc57054c97062e75"
