@@ -3,3 +3,4 @@ Base64 fragments: 11 ordered parts, total 60380 characters.
 SHA-256: f771ebc3e0350c4c73ef4cf26c8a1bf48656df97f757f00a17a51c5be25d6432
 Per-fragment SHA-256 validation enabled.
 Stage 05 source fragments re-split and individually checksummed.
+First archive segment is now split and individually verified.
