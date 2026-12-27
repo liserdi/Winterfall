@@ -76,6 +76,21 @@ jobs:
           }
           "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
 
+      - name: Package verified source for inspection
+        shell: pwsh
+        run: |
+          $sourceZip = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.zip"
+          Compress-Archive -Path "$env:SOURCE_ROOT\*" -DestinationPath $sourceZip
+          "SOURCE_ZIP=$sourceZip" >> $env:GITHUB_ENV
+
+      - name: Upload source inspection artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winterfall-source-inspection
+          path: ${{ env.SOURCE_ZIP }}
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
 
@@ -97,4 +112,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.7.0 — conservative HUD edge filtering, Windows GDI desktop capture, and compositor-paced rendering."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.7.0 — source inspection build; no runtime changes."
