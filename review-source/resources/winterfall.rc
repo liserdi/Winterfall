@@ -1,0 +1,4 @@
+#include <windows.h>
+
+101 RT_MANIFEST "winterfall.manifest"
+101 ICON "winterfall.ico"
