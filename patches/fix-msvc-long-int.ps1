@@ -43,4 +43,18 @@ foreach ($item in $replacements) {
     )
 }
 
-Write-Host "Applied 3 MSVC LONG/int template fixes."
+$cmakePath = Join-Path $SourceRoot "CMakeLists.txt"
+if (-not (Test-Path -LiteralPath $cmakePath)) {
+    throw "CMakeLists.txt not found: $cmakePath"
+}
+$cmake = [System.IO.File]::ReadAllText($cmakePath)
+$before = "target_link_options(Winterfall PRIVATE /OPT:REF /OPT:ICF)"
+$after = "target_link_options(Winterfall PRIVATE /MANIFEST:NO /OPT:REF /OPT:ICF)"
+$matches = [regex]::Matches($cmake, [regex]::Escape($before))
+if ($matches.Count -ne 1) {
+    throw "Expected one MSVC link-options declaration, found $($matches.Count)."
+}
+$cmake = $cmake.Replace($before, $after)
+[System.IO.File]::WriteAllText($cmakePath, $cmake, [System.Text.UTF8Encoding]::new($false))
+
+Write-Host "Applied 3 MSVC LONG/int fixes and disabled the duplicate generated manifest."
