@@ -1,5 +1,5 @@
-Winterfall 0.6.0 — Stage 08 Windows desktop capture source.
-Archive: Winterfall_Stage08_Source.tar.gz
-SHA-256: 264074ad4321f75ded2c375dede2f04e2f5669d9177b883de4316128a6b24370
-Base64: 9 ordered fragments (including split fragment 04a/04b).
-Windows CI validates each fragment and the complete archive before building.
+Winterfall 0.7.0 — Stage 09 universal desktop snowfall source.
+Archive: Winterfall_Stage09_Source.tar.gz
+SHA-256: c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
+Base64: 12 ordered fragments, verified individually and as a complete archive.
+Windows CI validates all 12 fragment hashes and the complete archive before building.
