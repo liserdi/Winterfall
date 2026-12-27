@@ -5,6 +5,7 @@ on:
     branches: [winterfall-stage20]
     paths:
       - 'winterfall-stage20-source-*.b64'
+      - 'winterfall-stage20-fix-*.bin'
       - '.github/workflows/stage20-release.yml'
   workflow_dispatch:
 
@@ -48,6 +49,30 @@ jobs:
             throw "Windows build script not found in source archive."
           }
           "WINTERFALL_SOURCE=$source" >> $env:GITHUB_ENV
+
+      - name: Apply and verify Stage 20 Windows fixes
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem -Path . -Filter 'winterfall-stage20-fix-*.bin' | Sort-Object Name
+          if ($parts.Count -ne 11) {
+            throw "Expected 11 Stage 20 fix fragments, found $($parts.Count)."
+          }
+          $archive = Join-Path $env:RUNNER_TEMP "Winterfall-Stage20-Fixes.tar.gz"
+          $stream = [System.IO.File]::Open($archive, [System.IO.FileMode]::Create)
+          try {
+            foreach ($part in $parts) {
+              $bytes = [System.IO.File]::ReadAllBytes($part.FullName)
+              $stream.Write($bytes, 0, $bytes.Length)
+            }
+          }
+          finally {
+            $stream.Dispose()
+          }
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne "f3fde61ced034e72dec1c871dafb03e65960a1b1aa29d8879f5cc3cf40790302") {
+            throw "Stage 20 fixes checksum mismatch: $actual"
+          }
+          tar -xzf $archive -C "$env:WINTERFALL_SOURCE"
 
       - name: Show Windows toolchain versions
         shell: pwsh
