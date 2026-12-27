@@ -3,3 +3,4 @@ Archive: Winterfall_Stage06_Source.tar.gz
 SHA-256: 3828c1f59ca5e8c4c4ac2123c0589dcdead7fe13ed5f4994cd9f3da03ece573d
 Base64: 17 ordered parts, 32,748 characters. Each part is validated in Windows CI.
 CI now reports every Stage 06 fragment hash.
+Corrected misplaced Stage 06 fragment 06.
