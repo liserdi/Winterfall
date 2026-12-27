@@ -1,0 +1,272 @@
+name: Restore and verify development source
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/source-validation.yml'
+      - '.github/source/READY'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: winterfall-source-validation
+  cancel-in-progress: false
+
+jobs:
+  restore-source:
+    name: Restore, build, test and publish readable source
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+
+      - name: Reassemble and verify Stage 09 base source
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem ".github/source" -Filter "stage09-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 12) {
+            throw "Expected 12 Stage 09 source parts, found $($parts.Count)."
+          }
+          $expected = @{
+            "stage09-01.b64" = "e12b4ebdb04e4b4c2247e67b01eb2719d6d19aef27722b8920f8d7637d2f8e60"
+            "stage09-02.b64" = "fd6e32e6db41026bbd14e26990b83c8e49cfea2705d7aab6a9df377a43073d43"
+            "stage09-03.b64" = "6b12abb17de390bfc484496bf61553b671abcab3c215c73311082bec853c4bf8"
+            "stage09-04.b64" = "4cdffc62e0fd1b1421b7d98cf1880ca25aba54a00a40622f0cd2035dfc7d596f"
+            "stage09-05.b64" = "2c89b2ede088c9051fde3db5d58e6c57c1b764419b769b7056ffbd2a15becb82"
+            "stage09-06.b64" = "f991dae4938ef227b36fa5c9a9d976267520132d6842af7fbeb6d1c21bf79e89"
+            "stage09-07.b64" = "05bad1f24cae56904ff361902a10133e560f4c5268bafd4d36d24c8c4a30f9d1"
+            "stage09-08.b64" = "aeffa594a6e07e0126bf88f68e76941a00759763392acead520494e363c3c217"
+            "stage09-09.b64" = "e6c28260003fb9b938634e9e50334688053383528f4a09aa95d13e4a4e4078cc"
+            "stage09-10.b64" = "58c6a0f78b4259f47e967cae8954c9347b23e1ee687b28929edaacd229790e24"
+            "stage09-11.b64" = "7208ef8ca22a54de6c4233525ecb3163194753005a75179151d78db6fa4a85cd"
+            "stage09-12.b64" = "373f2feb91ee8690a0f10126c234cbd35bf49195e4e60d74b6e2d719735f91a0"
+          }
+          foreach ($name in ($expected.Keys | Sort-Object)) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 09 source fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 09 fragment checksum mismatch: $name" }
+          }
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.tar.gz"
+          [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79") {
+            throw "Stage 09 base archive checksum mismatch: $hash"
+          }
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
+          New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
+          tar -xzf $archivePath -C $extractPath
+          if (!(Test-Path (Join-Path $extractPath "CMakeLists.txt"))) {
+            throw "CMakeLists.txt not found in Stage 09 base source."
+          }
+          "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
+
+      - name: Apply and verify Stage 10 stability patch
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem ".github/source" -Filter "stage10-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 7) { throw "Expected 7 Stage 10 patch fragments, found $($parts.Count)." }
+          $expected = @{
+            "stage10-01.b64" = "dfda0cdf24955711d43e1e796091722a560dc438a1808a60abbc3fe9a11459b1"
+            "stage10-02.b64" = "bdfb445eabc7955be5a497dbcd8833a057ff033f5a7e8600fbd36291c8fa0424"
+            "stage10-03.b64" = "b158c76d0ff8c6db0984d4ab535532afff020f81f16043fd8ae95eeeb384f53e"
+            "stage10-04.b64" = "832c3a055ae9fefe3ac10bbe4418c559768d060f8506513b3444d52c6b07b041"
+            "stage10-05.b64" = "b96154f360c2c6fd03c214777c945abfedc056d407dc61c67bdcabcf1aca8a4e"
+            "stage10-06.b64" = "4529cb44ddfa4ff824a7de4e1f168363d4025e7e9699a3887aff82ade99b5fcd"
+            "stage10-07.b64" = "a82ad4dcf3b4850494b14de7798625be2cd9177dd53568c512f40546212b3d70"
+          }
+          foreach ($name in ($expected.Keys | Sort-Object)) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 10 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 10 fragment checksum mismatch: $name" }
+          }
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage10_Patch.tar.gz"
+          [System.IO.File]::WriteAllBytes($patchPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $patchPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db") {
+            throw "Stage 10 patch archive checksum mismatch: $hash"
+          }
+          tar -xzf $patchPath -C "$env:SOURCE_ROOT"
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/diagnostics.cpp"))) {
+            throw "Stage 10 diagnostics source was not applied."
+          }
+
+      - name: Apply and verify Stage 11 persistent surface tracking patch
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem ".github/source" -Filter "stage11-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 4) { throw "Expected 4 Stage 11 patch fragments, found $($parts.Count)." }
+          $expected = @{
+            "stage11-01.b64" = "c76fd4c96c5ebafa6b8cb94b86e63967671361a3b58a5e53292aa55d246c0141"
+            "stage11-02.b64" = "f4b0aa31ff248ecc90b4307a2698e11eb088653301ae3d2ccd584ee6a58ad41e"
+            "stage11-03.b64" = "74409b2048a25ec239c2967c296e6bdeb226c70eaa618a1a9a2be60ba1ee6b42"
+            "stage11-04.b64" = "b0a60949f7cb7ca8ebf1c6d06c542a98f3524a5eddd17bd8e3ce3a736a4b35de"
+          }
+          foreach ($name in ($expected.Keys | Sort-Object)) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 11 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 11 fragment checksum mismatch: $name" }
+          }
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage11_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2") {
+            throw "Stage 11 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage11_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" init -q
+          if ($LASTEXITCODE -ne 0) { throw "Could not initialize patch workspace." }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 11 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/surface_tracker.cpp")) -or
+              !(Test-Path (Join-Path $env:SOURCE_ROOT "tests/test_surface_tracker.cpp"))) {
+            throw "Stage 11 persistent surface tracker source was not applied."
+          }
+
+      - name: Apply and verify Stage 12 graphics recovery patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage12-01.b64" = "4d7b60fb7a908bc7e5e32fd838e0e537497401aa4cc30aa9ae930dbb04baca08"
+            "stage12-02.b64" = "7a45e668c0bc189eee0b1dc89eec1aeb3ee173c9f86c6edd54859acd5d029818"
+            "stage12-03.b64" = "8991b769cff0199471474ce08a6e5136d5dc8219680a90a508d8642d51faedc4"
+            "stage12-04.b64" = "98edb91b91635a052b097217152663f2eaa263a710531620ac8995a0c153e621"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 12 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 12 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d") {
+            throw "Stage 12 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 12 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/device_recovery.h"))) {
+            throw "Stage 12 graphics recovery source was not applied."
+          }
+
+      - name: Apply and verify Stage 13 smooth snow and window isolation patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage13-01.b64" = "b79b60107af87a8200d0c8c9528e3d948b1c5b5ff4990c2623e33472f6fabe9e"
+            "stage13-02.b64" = "a7f8d5083c48dee54ce93bcff4cb0ff5f851c872b61d0b1f1c32adf1b6a98834"
+            "stage13-03.b64" = "0854a33bba3d0acc62e5db1457404bdc028742e60447b3ce0d1435fd8dfd78a7"
+            "stage13-04.b64" = "cbc02f2a549d4029947a6e4533639628b7fc59710d1e0a44bfe13bf428e5cd3d"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 13 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 13 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "c3c60ea78242c0c4020e1d3cfee167052de8ed389604c7df8f664aad50d8db96") {
+            throw "Stage 13 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 13 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "docs_STAGE_13.md"))) {
+            throw "Stage 13 smooth snow and window isolation source was not applied."
+          }
+
+      - name: Build and run native tests from restored source
+        shell: pwsh
+        run: |
+          cmake -S "$env:SOURCE_ROOT" -B "$env:RUNNER_TEMP/Winterfall-Audit-Build" -G "Visual Studio 18 2026" -A x64
+          if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed." }
+          cmake --build "$env:RUNNER_TEMP/Winterfall-Audit-Build" --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Windows x64 compilation failed." }
+          ctest --test-dir "$env:RUNNER_TEMP/Winterfall-Audit-Build" -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw "Native tests failed." }
+
+      - name: Publish readable source snapshot to develop branch
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $destination = Join-Path $env:GITHUB_WORKSPACE "review-source"
+          if (Test-Path $destination) {
+            Remove-Item $destination -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          Get-ChildItem -LiteralPath $env:SOURCE_ROOT -Force |
+            Copy-Item -Destination $destination -Recurse -Force
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "README.md") -Destination (Join-Path $destination "README.md") -Force
+          if (Test-Path (Join-Path $destination ".git")) {
+            Remove-Item (Join-Path $destination ".git") -Recurse -Force
+          }
+          $marker = @"
+          Restored development source snapshot.
+
+          Origin branch: $env:GITHUB_REF_NAME
+          Origin commit: $env:GITHUB_SHA
+          Base source: Stage 09 archive, SHA-256 c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
+          Applied Stage 10 patch: SHA-256 47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db
+          Applied Stage 11 patch: SHA-256 1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2
+          Applied Stage 12 patch: SHA-256 8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d
+          Applied Stage 13 patch: SHA-256 c3c60ea78242c0c4020e1d3cfee167052de8ed389604c7df8f664aad50d8db96
+
+          This directory is a readable source snapshot reconstructed from the fragments and patches verified and built by this branch's Windows workflows.
+          "@
+          Set-Content -LiteralPath (Join-Path $destination "RESTORE_PROVENANCE.txt") -Value $marker -Encoding utf8
+          if (!(Test-Path (Join-Path $destination "CMakeLists.txt"))) {
+            throw "Readable source tree is incomplete."
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add review-source
+          git commit -m "chore: publish readable source snapshot for independent audit"
+          if ($LASTEXITCODE -ne 0) { throw "Could not commit readable source snapshot." }
+          git fetch origin "$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the latest audit branch." }
+          git rebase "origin/$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not rebase readable source snapshot on the latest audit branch." }
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not push readable source snapshot." }

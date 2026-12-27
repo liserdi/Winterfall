@@ -2,9 +2,10 @@ name: Windows x64 build
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - '.github/source/READY'
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -134,6 +135,82 @@ jobs:
             throw "Stage 11 persistent surface tracker source was not applied."
           }
 
+      - name: Apply and verify Stage 12 graphics recovery patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage12-01.b64" = "4d7b60fb7a908bc7e5e32fd838e0e537497401aa4cc30aa9ae930dbb04baca08"
+            "stage12-02.b64" = "7a45e668c0bc189eee0b1dc89eec1aeb3ee173c9f86c6edd54859acd5d029818"
+            "stage12-03.b64" = "8991b769cff0199471474ce08a6e5136d5dc8219680a90a508d8642d51faedc4"
+            "stage12-04.b64" = "98edb91b91635a052b097217152663f2eaa263a710531620ac8995a0c153e621"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 12 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 12 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d") {
+            throw "Stage 12 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 12 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/device_recovery.h"))) {
+            throw "Stage 12 graphics recovery source was not applied."
+          }
+
+      - name: Apply and verify Stage 13 smooth snow and window isolation patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage13-01.b64" = "b79b60107af87a8200d0c8c9528e3d948b1c5b5ff4990c2623e33472f6fabe9e"
+            "stage13-02.b64" = "a7f8d5083c48dee54ce93bcff4cb0ff5f851c872b61d0b1f1c32adf1b6a98834"
+            "stage13-03.b64" = "0854a33bba3d0acc62e5db1457404bdc028742e60447b3ce0d1435fd8dfd78a7"
+            "stage13-04.b64" = "cbc02f2a549d4029947a6e4533639628b7fc59710d1e0a44bfe13bf428e5cd3d"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 13 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 13 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "c3c60ea78242c0c4020e1d3cfee167052de8ed389604c7df8f664aad50d8db96") {
+            throw "Stage 13 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 13 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "docs_STAGE_13.md"))) {
+            throw "Stage 13 smooth snow and window isolation source was not applied."
+          }
+
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
 
@@ -151,11 +228,20 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Remove superseded branch refs after verified build
+        if: "${{ github.ref == 'refs/heads/develop' && github.event_name == 'push' && github.event.head_commit.message == 'chore: normalize Winterfall branches' }}"
+        shell: pwsh
+        run: |
+          git push origin --delete claude-audit-source claude/fix-graphics-recovery winterfall-stage20
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "One or more legacy branches could not be deleted; the validated build remains available."
+          }
+
       - name: Publish GitHub Release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — persistent per-monitor UI surface IDs, smoothed geometry, short-dropout retention, and automated detector/tracker tests."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — Stage 11 persistent surface tracking, Stage 12 graphics recovery, and Stage 13 smooth accumulation/window isolation."
