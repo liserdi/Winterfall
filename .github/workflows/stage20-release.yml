@@ -6,6 +6,7 @@ on:
     paths:
       - 'winterfall-stage20-source-*.b64'
       - 'winterfall-stage20-fix-*.bin'
+      - 'winterfall-stage20-link-fix.bin'
       - '.github/workflows/stage20-release.yml'
   workflow_dispatch:
 
@@ -71,6 +72,17 @@ jobs:
           $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne "f3fde61ced034e72dec1c871dafb03e65960a1b1aa29d8879f5cc3cf40790302") {
             throw "Stage 20 fixes checksum mismatch: $actual"
+          }
+          tar -xzf $archive -C "$env:WINTERFALL_SOURCE"
+
+      - name: Apply and verify Stage 20 linker fix
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "Winterfall-Stage20-Linker-Fix.tar.gz"
+          Copy-Item "winterfall-stage20-link-fix.bin" $archive -Force
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne "32bacb90659f5fa1a6edf0361f49aa3ab2899e33497ba6e437df659a260e3a10") {
+            throw "Stage 20 linker fix checksum mismatch: $actual"
           }
           tar -xzf $archive -C "$env:WINTERFALL_SOURCE"
 
