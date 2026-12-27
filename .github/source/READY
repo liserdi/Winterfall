@@ -1,5 +1,5 @@
-Winterfall 0.7.0 — Stage 09 universal desktop snowfall source.
-Archive: Winterfall_Stage09_Source.tar.gz
-SHA-256: c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
-Build marker: stability source inspection artifact enabled.
-Base64: 12 ordered fragments, verified individually and as a complete archive.
+Winterfall 0.8.0 — Stage 10 stability patch.
+Base: Stage 09 archive SHA-256 c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
+Patch archive: Winterfall_Stage10_Patch.tar.gz
+Patch SHA-256: 47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db
+Base64: 7 ordered fragments, verified individually and as a complete patch archive.
