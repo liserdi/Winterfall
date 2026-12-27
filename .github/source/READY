@@ -6,3 +6,4 @@ Stage 11 persistent surface tracking patch SHA-256: 1cf897f569d99c358c5fa79cfa0f
 Stage 12 graphics recovery patch SHA-256: 8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d
 Stage 13 smooth accumulation and foreground-window isolation patch SHA-256: c3c60ea78242c0c4020e1d3cfee167052de8ed389604c7df8f664aad50d8db96
 The Windows workflows verify every fragment and complete archive before applying patches, compiling, and running native tests.
+Legacy branch refs will be retired after the successful development build; the old Stage 20 snapshot is preserved under archive/.
