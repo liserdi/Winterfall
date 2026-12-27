@@ -1,0 +1,72 @@
+name: Winterfall Stage 20 Windows x64 release
+
+on:
+  push:
+    branches: [winterfall-stage20]
+    paths:
+      - 'winterfall-stage20-source-*.b64'
+      - '.github/workflows/stage20-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winterfall-stage20-release
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    name: Build, test and package (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Stage 20 source
+        uses: actions/checkout@v4
+
+      - name: Reassemble and verify source
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem -Path . -Filter 'winterfall-stage20-source-*.b64' | Sort-Object Name
+          if ($parts.Count -ne 12) {
+            throw "Expected 12 source fragments, found $($parts.Count)."
+          }
+          $encoded = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $archive = Join-Path $env:RUNNER_TEMP "Winterfall-Stage20-Source.tar.gz"
+          [System.IO.File]::WriteAllBytes($archive, [Convert]::FromBase64String($encoded))
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne "229f4dbc63dbd3fde6c16160fb2e3ccb53cb47972f34a5f1e2321f604f065ed4") {
+            throw "Stage 20 source checksum mismatch: $actual"
+          }
+          $source = Join-Path $env:RUNNER_TEMP "Winterfall-Stage20"
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          tar -xzf $archive -C $source
+          if (!(Test-Path (Join-Path $source "CMakeLists.txt"))) {
+            throw "CMakeLists.txt not found in source archive."
+          }
+          if (!(Test-Path (Join-Path $source "scripts/build-windows.ps1"))) {
+            throw "Windows build script not found in source archive."
+          }
+          "WINTERFALL_SOURCE=$source" >> $env:GITHUB_ENV
+
+      - name: Show Windows toolchain versions
+        shell: pwsh
+        run: |
+          cmake --version
+          ctest --version
+          cl 2>&1 | Select-Object -First 3
+
+      - name: Build, test and package
+        shell: pwsh
+        run: |
+          & "$env:WINTERFALL_SOURCE/scripts/build-windows.ps1"
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winterfall-Windows-x64-0.1.19
+          path: |
+            ${{ runner.temp }}/Winterfall-Stage20/build/windows-msvc-release/Release/Winterfall.exe
+            ${{ runner.temp }}/Winterfall-Stage20/dist/Winterfall-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
