@@ -1,10 +1,10 @@
 Restored source for independent review.
 
 Origin branch: claude/fix-graphics-recovery
-Origin commit: feab8b8c8c952a77b85a9a89a72b6c37d69391a6
+Origin commit: efecd01926c7b54e8ff324d9181a36712afef458
 Base source: Stage 09 archive, SHA-256 c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
 Applied Stage 10 patch: SHA-256 47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db
 Applied Stage 11 patch: SHA-256 1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2
 Applied Stage 12 patch: SHA-256 8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d
 
-This directory is the readable working tree reconstructed from the source fragments and patches used by the main-branch Windows build workflow.
+This directory is a readable source snapshot reconstructed from the fragments and patches verified and built by this branch's Windows workflows.
