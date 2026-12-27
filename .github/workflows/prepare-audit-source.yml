@@ -212,7 +212,7 @@ jobs:
           Applied Stage 11 patch: SHA-256 1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2
           Applied Stage 12 patch: SHA-256 8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d
 
-          This directory is the readable working tree reconstructed from the source fragments and patches used by the main-branch Windows build workflow.
+          This directory is a readable source snapshot reconstructed from the fragments and patches verified and built by this branch's Windows workflows.
           "@
           Set-Content -LiteralPath (Join-Path $destination "RESTORE_PROVENANCE.txt") -Value $marker -Encoding utf8
           if (!(Test-Path (Join-Path $destination "CMakeLists.txt"))) {
