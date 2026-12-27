@@ -44,12 +44,18 @@ jobs:
             "stage06-16.b64" = "7bd34a4659438699d0e0704280865a0f8a17579f47e3eebea0601494e122c082"
             "stage06-17.b64" = "a61fa6e31e6d12ad8ac37680ac2dc73f21042faf4022deb142c280910e4bd321"
           }
-          foreach ($name in $expected.Keys) {
+          $mismatches = @()
+          foreach ($name in ($expected.Keys | Sort-Object)) {
             $fragment = Join-Path ".github/source" $name
             $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "$name $actual"
             if ($actual -ne $expected[$name]) {
-              throw "Stage 06 fragment checksum mismatch: $name (actual $actual)"
+              $mismatches += "$name expected $($expected[$name]) actual $actual"
             }
+          }
+          if ($mismatches.Count -gt 0) {
+            $mismatches | ForEach-Object { Write-Host $_ }
+            throw "Stage 06 contains $($mismatches.Count) damaged or misplaced fragments."
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
