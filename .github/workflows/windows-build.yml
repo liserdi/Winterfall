@@ -36,6 +36,7 @@ jobs:
             throw "Source archive checksum mismatch: $hash"
           }
           $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
+          New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
           $sourceRoot = $extractPath
           if (!(Test-Path (Join-Path $sourceRoot "CMakeLists.txt"))) {
