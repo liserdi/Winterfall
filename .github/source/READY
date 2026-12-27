@@ -4,3 +4,4 @@ Stage 11 patch: gzip-compressed unified diff, four ordered Base64 fragments.
 Patch SHA-256: 1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2
 CI verifies each fragment and the complete patch before applying, compiling, and running native tests.
 Stage 12: graphics device recovery, patch SHA-256 8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d
+Stage 13: smooth snow accumulation and foreground-window surface isolation, patch SHA-256 228ae43e0696e838ed65974da67ad553d068d8009237ad9aa4f7992b9dadb0b8
