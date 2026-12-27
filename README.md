@@ -1,32 +1,26 @@
-# Winterfall
+# Winterfall 0.4.0 — Universal Desktop Snow
 
-Нативний Windows-оверлей для атмосферного снігопаду (версія 0.3.0). Працює окремо від AION 2: не змінює файли гри, не читає пам'ять процесу та не використовує DLL injection.
+Winterfall is a native Windows desktop snowfall overlay. It runs independently of other applications and does not modify game files, read application memory, or use DLL injection.
 
-## Можливості
+## What's new
 
-- Прозорий оверлей DirectComposition / Direct3D 11.
-- Три шари сніжинок, вітер та легка фізика накопичення снігу.
-- Захоплення зображення екрана через DXGI Desktop Duplication.
-- Візуальний пошук горизонтальних меж інтерфейсу у вікні на передньому плані.
-- Окремі поверхні для накопичення снігу — без штучного бар'єра по верхньому краю всього вікна.
-- Іконка в системному треї Windows: пауза, продовження та повний вихід.
-- Підказка іконки показує кількість знайдених поверхонь.
+- Snow renders across the entire virtual desktop, not just the foreground window.
+- Desktop capture runs independently for every connected monitor.
+- Horizontal UI edges are detected from visible desktop pixels; no application-specific integration is used.
+- Snow accumulation is preserved when detected surfaces move slightly between captures.
+- Snowflakes collide using their lower edge, making contact with detected surfaces more reliable.
+- 60 FPS target with 1 ms Windows timer resolution and frame pacing.
+- System tray reports detected surface count and measured FPS.
+- Left-click toggles pause; right-click opens the menu; Exit closes the process.
 
-## Керування
+## Limitations
 
-- Лівий клік по іконці в треї — пауза / продовження.
-- Правий клік — меню з паузою, кількістю знайдених поверхонь і командою «Вийти з Winterfall».
-- `Ctrl + Shift + Pause` — пауза / продовження.
-- `Ctrl + Shift + End` — вихід.
+Surface detection is visual and geometric. It finds horizontal contrast edges, not semantic controls. Some scenery lines or separators can be interpreted as surfaces, and subtle/low-contrast UI edges can be missed. Desktop Duplication may be unavailable for protected content or some remote/virtual display drivers. Exclusive full-screen apps may cover external overlays; borderless windowed mode is recommended.
 
-Якщо іконки не видно біля годинника, перевірте меню прихованих значків Windows.
+## Performance
 
-## Важливо
+The renderer targets 60 FPS. Desktop analysis is capped at four captures per second per monitor and runs separately from the snow animation. Capture uses non-blocking DXGI Desktop Duplication; a frame timeout does not stall rendering.
 
-Детектор поки знаходить геометричні горизонтальні межі за контрастом, а не розуміє призначення елементів інтерфейсу. Частина ліній може бути пропущена або помилково розпізнана. Лічильник у треї допомагає перевіряти, чи знаходить програма поверхні, без надсилання скриншотів.
+## Build
 
-Для AION 2 бажано використовувати режим Borderless Windowed. Exclusive Fullscreen може блокувати зовнішні оверлеї.
-
-## Збірка
-
-Готовий Windows x64 EXE збирається через GitHub Actions та публікується у Releases. Локально встановлювати CMake або Visual Studio не потрібно.
+GitHub Actions builds the Windows x64 executable. No local compiler, CMake, or Python installation is required.
