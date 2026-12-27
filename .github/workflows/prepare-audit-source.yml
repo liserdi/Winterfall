@@ -184,5 +184,9 @@ jobs:
           git add review-source
           git commit -m "chore: publish readable source snapshot for independent audit"
           if ($LASTEXITCODE -ne 0) { throw "Could not commit readable source snapshot." }
+          git fetch origin "$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the latest audit branch." }
+          git rebase "origin/$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not rebase readable source snapshot on the latest audit branch." }
           git push origin "HEAD:$env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { throw "Could not push readable source snapshot." }
