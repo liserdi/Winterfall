@@ -18,24 +18,28 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Reassemble and verify Stage 08 source
+      - name: Reassemble and verify Stage 09 source
         shell: pwsh
         run: |
-          $parts = Get-ChildItem ".github/source" -Filter "stage08-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 9) {
-            throw "Expected 9 Stage 08 source fragments, found $($parts.Count)."
+          $parts = Get-ChildItem ".github/source" -Filter "stage09-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 12) {
+            throw "Expected 12 Stage 09 source parts, found $($parts.Count)."
           }
           $expected = @{
-            "stage08-01.b64" = "cf7916973997ff4a0d35d992e0b7d78b77873a2ad8bdbb1d34739d72b9405526"
-            "stage08-02.b64" = "a022ddc9f238d65e5a23c25f8ce2da32d552cfafedf56e8968cd4af95f1634f4"
-            "stage08-03.b64" = "8bbb8a2cfe168abe68bcd3c82f449cc5fddb4d86c45fd8b8d416ac3241cbfb0a"
-            "stage08-04a.b64" = "4c6d5f87d50937f0a7fb5e85b40036c999e9075d9c4e70dc5fbeb01437858869"
-            "stage08-04b.b64" = "71ad6b1a4a27308d9b38cf92d5281a6a93c6178e68c8ea5b98fc2274a5d7ad5e"
-            "stage08-05.b64" = "4e65a5e99d0a9255df58814c9a30e45ff98ccb0035887159eb6af5b1441f84a2"
-            "stage08-06.b64" = "3b16849127bab8e57b94eb7e6d40605fb1eee357df3c3b8a88edf87edcb31ad8"
-            "stage08-07.b64" = "60f3e962cd98b1bf5002b9d35ce3f65ea5cde69d39f402e1e4292383d4353bf9"
-            "stage08-08.b64" = "60134906f511e71fcb327019586be838dc651a82cea8e07ba7a2bbc5534d793d"
+            "stage09-01.b64" = "e12b4ebdb04e4b4c2247e67b01eb2719d6d19aef27722b8920f8d7637d2f8e60"
+            "stage09-02.b64" = "fd6e32e6db41026bbd14e26990b83c8e49cfea2705d7aab6a9df377a43073d43"
+            "stage09-03.b64" = "6b12abb17de390bfc484496bf61553b671abcab3c215c73311082bec853c4bf8"
+            "stage09-04.b64" = "4cdffc62e0fd1b1421b7d98cf1880ca25aba54a00a40622f0cd2035dfc7d596f"
+            "stage09-05.b64" = "2c89b2ede088c9051fde3db5d58e6c57c1b764419b769b7056ffbd2a15becb82"
+            "stage09-06.b64" = "f991dae4938ef227b36fa5c9a9d976267520132d6842af7fbeb6d1c21bf79e89"
+            "stage09-07.b64" = "05bad1f24cae56904ff361902a10133e560f4c5268bafd4d36d24c8c4a30f9d1"
+            "stage09-08.b64" = "aeffa594a6e07e0126bf88f68e76941a00759763392acead520494e363c3c217"
+            "stage09-09.b64" = "e6c28260003fb9b938634e9e50334688053383528f4a09aa95d13e4a4e4078cc"
+            "stage09-10.b64" = "58c6a0f78b4259f47e967cae8954c9347b23e1ee687b28929edaacd229790e24"
+            "stage09-11.b64" = "7208ef8ca22a54de6c4233525ecb3163194753005a75179151d78db6fa4a85cd"
+            "stage09-12.b64" = "373f2feb91ee8690a0f10126c234cbd35bf49195e4e60d74b6e2d719735f91a0"
           }
+
           $mismatches = @()
           foreach ($name in ($expected.Keys | Sort-Object)) {
             $fragment = Join-Path ".github/source" $name
@@ -51,24 +55,24 @@ jobs:
           }
           if ($mismatches.Count -gt 0) {
             $mismatches | ForEach-Object { Write-Host $_ }
-            throw "Stage 08 source fragment validation failed."
+            throw "Stage 09 source fragment validation failed."
           }
 
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
           }) -join ""
-          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage08_Source.tar.gz"
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "264074ad4321f75ded2c375dede2f04e2f5669d9177b883de4316128a6b24370") {
-            throw "Stage 08 archive checksum mismatch: $hash"
+          if ($hash -ne "c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79") {
+            throw "Stage 09 archive checksum mismatch: $hash"
           }
 
-          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage08_Source"
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source"
           New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
           if (!(Test-Path (Join-Path $extractPath "CMakeLists.txt"))) {
-            throw "CMakeLists.txt not found in extracted Stage 08 source."
+            throw "CMakeLists.txt not found in extracted Stage 09 source."
           }
           "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
 
@@ -93,4 +97,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.6.0 — Windows desktop DC capture, improved UI edge detection and compositor-paced rendering."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.7.0 — conservative HUD edge filtering, Windows GDI desktop capture, and compositor-paced rendering."
