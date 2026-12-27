@@ -173,6 +173,44 @@ jobs:
             throw "Stage 12 graphics recovery source was not applied."
           }
 
+      - name: Apply and verify Stage 13 smooth snow and window isolation patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage13-01.b64" = "899bcb58ee5ad9d5a9bcce1b1567876480f8de2d8b7725afc8669589afcda7bd"
+            "stage13-02.b64" = "5e44707b869120e8677ce98cb1d30de8b332b885e61705d286e9f8a19bfe9f05"
+            "stage13-03.b64" = "4b2c81b11a1659fa7a0f2fa5c1c00d0b6c733c89c88b573e0f0a7066985d8acf"
+            "stage13-04.b64" = "1c54c5c8deae9dfeef4a2ba8fb936998a65754e922a2913746256a6aff26a6e4"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 13 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 13 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "228ae43e0696e838ed65974da67ad553d068d8009237ad9aa4f7992b9dadb0b8") {
+            throw "Stage 13 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage13_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 13 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "docs_STAGE_13.md"))) {
+            throw "Stage 13 smooth snow and window isolation source was not applied."
+          }
+
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
 
@@ -197,4 +235,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — Stage 11 persistent surface tracking and Stage 12 graphics device recovery (B2)."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — Stage 11 persistent surface tracking, Stage 12 graphics recovery, and Stage 13 smooth accumulation/window isolation."
