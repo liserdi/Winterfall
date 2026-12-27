@@ -135,6 +135,44 @@ jobs:
             throw "Stage 11 persistent surface tracker source was not applied."
           }
 
+      - name: Apply and verify Stage 12 graphics recovery patch
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            "stage12-01.b64" = "4d7b60fb7a908bc7e5e32fd838e0e537497401aa4cc30aa9ae930dbb04baca08"
+            "stage12-02.b64" = "7a45e668c0bc189eee0b1dc89eec1aeb3ee173c9f86c6edd54859acd5d029818"
+            "stage12-03.b64" = "8991b769cff0199471474ce08a6e5136d5dc8219680a90a508d8642d51faedc4"
+            "stage12-04.b64" = "98edb91b91635a052b097217152663f2eaa263a710531620ac8995a0c153e621"
+          }
+          $base64 = ""
+          foreach ($name in $expected.Keys) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 12 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 12 fragment checksum mismatch: $name" }
+            $base64 += [System.IO.File]::ReadAllText((Resolve-Path $fragment)).Trim()
+          }
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "8c29341fac370451b9e9176dd8b7625b1d803feb8db621333c6d0c52d319382d") {
+            throw "Stage 12 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage12_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 12 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/device_recovery.h"))) {
+            throw "Stage 12 graphics recovery source was not applied."
+          }
+
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
 
