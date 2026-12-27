@@ -42,6 +42,10 @@ jobs:
           }
           "SOURCE_ROOT=$sourceRoot" >> $env:GITHUB_ENV
 
+      - name: Apply Windows compiler fixes
+        shell: pwsh
+        run: .\patches\fix-msvc-long-int.ps1 -SourceRoot "$env:SOURCE_ROOT"
+
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
 
