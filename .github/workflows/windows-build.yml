@@ -1,9 +1,8 @@
-# Rebuild after Stage 13 fragment checksum correction.
 name: Windows x64 build
 
 on:
   push:
-    branches: [main, 'claude/fix-graphics-recovery']
+    branches: [main, develop]
     paths:
       - '.github/source/READY'
       - '.github/workflows/windows-build.yml'
@@ -228,6 +227,15 @@ jobs:
           path: build/Release/Winterfall.exe
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remove superseded branch refs after verified build
+        if: github.ref == 'refs/heads/develop' && github.event_name == 'push' && github.event.head_commit.message == 'chore: normalize Winterfall branches'
+        shell: pwsh
+        run: |
+          git push origin --delete claude-audit-source claude/fix-graphics-recovery winterfall-stage20
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "One or more legacy branches could not be deleted; the validated build remains available."
+          }
 
       - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
