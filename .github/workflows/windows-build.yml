@@ -18,64 +18,55 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Reassemble and verify source archive
+      - name: Reassemble and verify Stage 06 source
         shell: pwsh
         run: |
-          $parts = Get-ChildItem ".github/source" -Filter "stage05-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 21) {
-            throw "Expected 21 stage 05 source archive parts, found $($parts.Count)."
+          $parts = Get-ChildItem ".github/source" -Filter "stage06-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 17) {
+            throw "Expected 17 Stage 06 source parts, found $($parts.Count)."
           }
           $expected = @{
-            "stage05-01-01.b64" = "0b15e99f3c87b606a127ad51d59283771f188f4b81a7447100d389d9cc28cff5"
-            "stage05-01-02.b64" = "677d3f8e45c805183a0c1399d27b49d3a6ebb44293cca2570017b16a226ea337"
-            "stage05-01-03.b64" = "6806439f3ff90d0638bcd6b18e3cdc9de30104443261fa66b88361aa3056a2aa"
-            "stage05-01-04.b64" = "1d280cce3272e12b1e9a7130f130f224baed01cf7f46c55303b65b0bbbc74bfc"
-            "stage05-01-05.b64" = "fa72d5303800b61c3896ed893daeedeb350b9777db0233cfefba182ac0d62f79"
-            "stage05-01-06a.b64" = "c3324b36290e3d191e96d3be409225f05e33394f15992019cb8211b6c025999e"
-            "stage05-01-06b.b64" = "e6c7dfbd35d820ffafa8dfe29d076d718c7e6a0b556b5a122a9cb011a9381429"
-            "stage05-01-07a.b64" = "22989962f21ba3b8da7eedd780934c3e7aab178ceb6b7019123202b6deb9c672"
-            "stage05-01-07b.b64" = "681d25877aa547d04458090bb5fd159ef7b5e8e7102ef05aca02c0069893cd2d"
-            "stage05-01-08a.b64" = "e11ab9056a3d7b9300c0c04ee06f8d21900fd36607249fba41d3aa35cd27f9eb"
-            "stage05-01-08b.b64" = "a5daf0a26d1b04277c13fe17aef913cddd3232372dd1edf50f5e7469dd2c6225"
-            "stage05-02.b64" = "6b77911aedee7cf9862e86c4373532346e30f5da9d0f9103dc57054c97062e75"
-            "stage05-03.b64" = "08775138f072125c52a44d263cdcebd5d1ea08e1c26744b045d107428d86021b"
-            "stage05-04a.b64" = "46a33b51280578548a4b8350223f0f5de67551f6df44881b947d0d8636e3f2b7"
-            "stage05-04b.b64" = "7ea29ec53e23a8b3e4a19a453ed43b736a5b7ad058f0d41e27477558e3cf66b9"
-            "stage05-04c.b64" = "12d7950c3cfe914ca2ecf256ae8f6d9f9bd4897a894e4a468653bb347c64d863"
-            "stage05-04d.b64" = "c8b7ea2e5f2b2cc2e957860240e329a50755955f2fdbeccccdd9d035df76363b"
-            "stage05-04e1.b64" = "46952ee3dfbb6b9b783e25db569b572513b99cfac220a8c9caa279ca05c18760"
-            "stage05-04e2.b64" = "0db18afaa99233aa71c2d883906de895795b4103990ac5f516f0b2ba63ba7aef"
-            "stage05-04e3a.b64" = "b05c01358fece68dd1ef3cf7f6a1eb2f7b65c026f30f54d554f564360c49992d"
-            "stage05-04e3b.b64" = "847d4ac097a79e4e55fa5b195baec4b1a4b5bb960f39a96502888b33371dd874"
+            "stage06-01.b64" = "b1d1ab367bf67960fdad4b73eac46af125a70afe34683ad95e281f130436e3ab"
+            "stage06-02.b64" = "83d937bae08ed1fa6188a9669f6597d66daf09a489255ac7099a8ce55ae014e7"
+            "stage06-03.b64" = "847aabd78851d5037eb99642d6a0c1948f8059577f658504dc58ab65eb1b2cb2"
+            "stage06-04.b64" = "ed55c1d1bd2dedf44e5cd21ba7a43df44774d4f4b85c10ef1b55fa5a8201876e"
+            "stage06-05.b64" = "46bafe865724532483784fa0d966e5207d9a25d9043c1d1ff6c9029029b8c0a2"
+            "stage06-06.b64" = "4dd015b9eec53c7a69ed86eabceef1f8bb360fe0828aed4252b7036e1ab5e42a"
+            "stage06-07.b64" = "33a28c2b93c26d74ce64647f4e1f78ab47496d64f5be989db78488cc166620d1"
+            "stage06-08.b64" = "911d42e01cd301be7343f42b6df35c5af18b39479d5d318c2e37ec2a3f4bab52"
+            "stage06-09.b64" = "443abfd566f126afeed16b127c0a5ef1b63353998bf2b6170973319152ca2255"
+            "stage06-10.b64" = "b9d84c9b8550dcbc4131ccd912cd6618d1e0ad94581078d1a8709f6505e54819"
+            "stage06-11.b64" = "ee6debb47d102ee4e1de1072d846ec07ab074c044822d72f62af2d9075972cb9"
+            "stage06-12.b64" = "7538f6f7717bfe8ee9c43ee65b2983df3683589434435051e744c8e2b47d54c3"
+            "stage06-13.b64" = "5f45c7ffe7037d7a9ae65726d2601a812b45484a94adbd10e74eb64d0bab3c78"
+            "stage06-14.b64" = "0391c68d811fdf07bb1472dc5eeab9d98ab250056c7e9ae2ebd5ab5bfe07eb58"
+            "stage06-15.b64" = "13025cd3652c22c34f2f97485b28ca9effb88cbd2543c379e96e0c0ec798b789"
+            "stage06-16.b64" = "7bd34a4659438699d0e0704280865a0f8a17579f47e3eebea0601494e122c082"
+            "stage06-17.b64" = "a61fa6e31e6d12ad8ac37680ac2dc73f21042faf4022deb142c280910e4bd321"
           }
           foreach ($name in $expected.Keys) {
-            $path = Join-Path ".github/source" $name
-            $actual = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            $fragment = Join-Path ".github/source" $name
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$name]) {
-              throw "Source fragment checksum mismatch: $name (actual $actual)"
+              throw "Stage 06 fragment checksum mismatch: $name (actual $actual)"
             }
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
           }) -join ""
-          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.tar.gz"
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage06_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "f771ebc3e0350c4c73ef4cf26c8a1bf48656df97f757f00a17a51c5be25d6432") {
-            throw "Source archive checksum mismatch: $hash"
+          if ($hash -ne "3828c1f59ca5e8c4c4ac2123c0589dcdead7fe13ed5f4994cd9f3da03ece573d") {
+            throw "Stage 06 archive checksum mismatch: $hash"
           }
-          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage06_Source"
           New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
-          $sourceRoot = $extractPath
-          if (!(Test-Path (Join-Path $sourceRoot "CMakeLists.txt"))) {
-            throw "CMakeLists.txt not found in the extracted source."
+          if (!(Test-Path (Join-Path $extractPath "CMakeLists.txt"))) {
+            throw "CMakeLists.txt not found in extracted Stage 06 source."
           }
-          "SOURCE_ROOT=$sourceRoot" >> $env:GITHUB_ENV
-
-      - name: Apply Windows compiler fixes
-        shell: pwsh
-        run: .\patches\fix-msvc-long-int.ps1 -SourceRoot "$env:SOURCE_ROOT"
+          "SOURCE_ROOT=$extractPath" >> $env:GITHUB_ENV
 
       - name: Configure
         run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 18 2026" -A x64
@@ -98,4 +89,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.3.0 — system tray and improved snow accumulation."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.4.0 — universal desktop snowfall, full-monitor detection, 60 FPS target and system tray controls."
