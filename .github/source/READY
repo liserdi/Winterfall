@@ -1,1 +1,2 @@
-Winterfall build source archive is complete and checksum-verified.
+Winterfall source archive SHA-256 verified: 7f3a8cd94d47252d7b536001c8540bde308a92969272ba7862326513ce04e0a5
+Build workflow now targets the Visual Studio 2026 GitHub runner.
