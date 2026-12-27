@@ -1,0 +1,67 @@
+name: Windows x64 build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/source/**'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    paths:
+      - '.github/source/**'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Release x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Reassemble source archive
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem ".github/source" -Filter "part-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 6) {
+            throw "Expected 6 source archive parts, found $($parts.Count)."
+          }
+          $base64 = ($parts | ForEach-Object {
+            [System.IO.File]::ReadAllText($_.FullName).Trim()
+          }) -join ""
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.zip"
+          [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
+          $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
+          Expand-Archive -LiteralPath $archivePath -DestinationPath $extractPath -Force
+          $sourceRoot = Join-Path $extractPath "Winterfall"
+          if (!(Test-Path (Join-Path $sourceRoot "CMakeLists.txt"))) {
+            throw "CMakeLists.txt not found in the extracted source."
+          }
+          "SOURCE_ROOT=$sourceRoot" >> $env:GITHUB_ENV
+
+      - name: Configure
+        run: cmake -S "$env:SOURCE_ROOT" -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winterfall-windows-x64
+          path: build/Release/Winterfall.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "build-$env:GITHUB_RUN_NUMBER"
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Automatically built Windows x64 release from the main branch."
