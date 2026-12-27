@@ -15,7 +15,7 @@ $replacements = @(
         Path = Join-Path $SourceRoot "src/overlay.cpp"
         Before = "std::min(16384, rect.bottom - rect.top)"
         After = "std::min<LONG>(16384, rect.bottom - rect.top)"
-    },
+    }
 )
 
 foreach ($item in $replacements) {
