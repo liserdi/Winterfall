@@ -39,14 +39,12 @@ jobs:
             "stage09-11.b64" = "7208ef8ca22a54de6c4233525ecb3163194753005a75179151d78db6fa4a85cd"
             "stage09-12.b64" = "373f2feb91ee8690a0f10126c234cbd35bf49195e4e60d74b6e2d719735f91a0"
           }
-
           foreach ($name in ($expected.Keys | Sort-Object)) {
             $fragment = Join-Path ".github/source" $name
             if (!(Test-Path $fragment)) { throw "Missing Stage 09 source fragment: $name" }
             $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$name]) { throw "Stage 09 fragment checksum mismatch: $name" }
           }
-
           $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
           $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage09_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
@@ -54,7 +52,6 @@ jobs:
           if ($hash -ne "c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79") {
             throw "Stage 09 base archive checksum mismatch: $hash"
           }
-
           $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
           New-Item -ItemType Directory -Path $extractPath -Force | Out-Null
           tar -xzf $archivePath -C $extractPath
@@ -67,9 +64,7 @@ jobs:
         shell: pwsh
         run: |
           $parts = Get-ChildItem ".github/source" -Filter "stage10-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 7) {
-            throw "Expected 7 Stage 10 patch fragments, found $($parts.Count)."
-          }
+          if ($parts.Count -ne 7) { throw "Expected 7 Stage 10 patch fragments, found $($parts.Count)." }
           $expected = @{
             "stage10-01.b64" = "dfda0cdf24955711d43e1e796091722a560dc438a1808a60abbc3fe9a11459b1"
             "stage10-02.b64" = "bdfb445eabc7955be5a497dbcd8833a057ff033f5a7e8600fbd36291c8fa0424"
@@ -85,7 +80,6 @@ jobs:
             $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$name]) { throw "Stage 10 fragment checksum mismatch: $name" }
           }
-
           $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
           $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage10_Patch.tar.gz"
           [System.IO.File]::WriteAllBytes($patchPath, [Convert]::FromBase64String($base64))
@@ -93,10 +87,51 @@ jobs:
           if ($hash -ne "47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db") {
             throw "Stage 10 patch archive checksum mismatch: $hash"
           }
-
           tar -xzf $patchPath -C "$env:SOURCE_ROOT"
           if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/diagnostics.cpp"))) {
             throw "Stage 10 diagnostics source was not applied."
+          }
+
+      - name: Apply and verify Stage 11 persistent surface tracking patch
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem ".github/source" -Filter "stage11-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 4) { throw "Expected 4 Stage 11 patch fragments, found $($parts.Count)." }
+          $expected = @{
+            "stage11-01.b64" = "c76fd4c96c5ebafa6b8cb94b86e63967671361a3b58a5e53292aa55d246c0141"
+            "stage11-02.b64" = "f4b0aa31ff248ecc90b4307a2698e11eb088653301ae3d2ccd584ee6a58ad41e"
+            "stage11-03.b64" = "74409b2048a25ec239c2967c296e6bdeb226c70eaa618a1a9a2be60ba1ee6b42"
+            "stage11-04.b64" = "b0a60949f7cb7ca8ebf1c6d06c542a98f3524a5eddd17bd8e3ce3a736a4b35de"
+          }
+          foreach ($name in ($expected.Keys | Sort-Object)) {
+            $fragment = Join-Path ".github/source" $name
+            if (!(Test-Path $fragment)) { throw "Missing Stage 11 patch fragment: $name" }
+            $actual = (Get-FileHash $fragment -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "Stage 11 fragment checksum mismatch: $name" }
+          }
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ""
+          $compressedPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage11_Patch.diff.gz"
+          [System.IO.File]::WriteAllBytes($compressedPath, [Convert]::FromBase64String($base64))
+          $hash = (Get-FileHash $compressedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2") {
+            throw "Stage 11 patch archive checksum mismatch: $hash"
+          }
+          $patchPath = Join-Path $env:RUNNER_TEMP "Winterfall_Stage11_Patch.diff"
+          $inputStream = [System.IO.File]::OpenRead($compressedPath)
+          $outputStream = [System.IO.File]::Create($patchPath)
+          $gzip = [System.IO.Compression.GzipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)
+          try { $gzip.CopyTo($outputStream) } finally {
+            $gzip.Dispose()
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+          }
+          git -C "$env:SOURCE_ROOT" init -q
+          if ($LASTEXITCODE -ne 0) { throw "Could not initialize patch workspace." }
+          git -C "$env:SOURCE_ROOT" apply "$patchPath"
+          if ($LASTEXITCODE -ne 0) { throw "Stage 11 source patch could not be applied." }
+          if (!(Test-Path (Join-Path $env:SOURCE_ROOT "src/surface_tracker.cpp")) -or
+              !(Test-Path (Join-Path $env:SOURCE_ROOT "tests/test_surface_tracker.cpp"))) {
+            throw "Stage 11 persistent surface tracker source was not applied."
           }
 
       - name: Configure
@@ -104,6 +139,9 @@ jobs:
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      - name: Run native tests
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -120,4 +158,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.8.0 — Stability Update: corrected tray menu host, improved capture compatibility, utility-window z-order handling, crash diagnostics, and emergency overlay toggle."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — persistent per-monitor UI surface IDs, smoothed geometry, short-dropout retention, and automated detector/tracker tests."
