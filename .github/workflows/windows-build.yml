@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/source/READY'
-      - '.github/source/stage04-*.b64'
+      - '.github/source/stage05-*.b64'
   workflow_dispatch:
 
 permissions:
@@ -22,9 +22,9 @@ jobs:
       - name: Reassemble and verify source archive
         shell: pwsh
         run: |
-          $parts = Get-ChildItem ".github/source" -Filter "stage04-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 5) {
-            throw "Expected 5 stage 04 source archive parts, found $($parts.Count)."
+          $parts = Get-ChildItem ".github/source" -Filter "stage05-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 4) {
+            throw "Expected 4 stage 05 source archive parts, found $($parts.Count)."
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
@@ -32,7 +32,7 @@ jobs:
           $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "5cc2519bc067c47ec13abd3e9fdcd48f6f98af0a11736447e66f2fa25697d3dc") {
+          if ($hash -ne "f771ebc3e0350c4c73ef4cf26c8a1bf48656df97f757f00a17a51c5be25d6432") {
             throw "Source archive checksum mismatch: $hash"
           }
           $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
@@ -69,4 +69,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Automatically built Windows x64 release from the main branch."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.3.0 — system tray and improved snow accumulation."
