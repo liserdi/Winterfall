@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/source/READY'
+      - '.github/source/stage04-*.b64'
   workflow_dispatch:
 
 permissions:
@@ -21,22 +22,22 @@ jobs:
       - name: Reassemble and verify source archive
         shell: pwsh
         run: |
-          $parts = Get-ChildItem ".github/source" -Filter "part-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 9) {
-            throw "Expected 9 source archive parts, found $($parts.Count)."
+          $parts = Get-ChildItem ".github/source" -Filter "stage04-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 5) {
+            throw "Expected 5 stage 04 source archive parts, found $($parts.Count)."
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
           }) -join ""
-          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.zip"
+          $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.tar.gz"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "7f3a8cd94d47252d7b536001c8540bde308a92969272ba7862326513ce04e0a5") {
+          if ($hash -ne "5cc2519bc067c47ec13abd3e9fdcd48f6f98af0a11736447e66f2fa25697d3dc") {
             throw "Source archive checksum mismatch: $hash"
           }
           $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
-          Expand-Archive -LiteralPath $archivePath -DestinationPath $extractPath -Force
-          $sourceRoot = Join-Path $extractPath "Winterfall"
+          tar -xzf $archivePath -C $extractPath
+          $sourceRoot = $extractPath
           if (!(Test-Path (Join-Path $sourceRoot "CMakeLists.txt"))) {
             throw "CMakeLists.txt not found in the extracted source."
           }
