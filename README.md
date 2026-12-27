@@ -1,28 +1,21 @@
-# Winterfall 0.7.0 — Universal Desktop Snow
+# Winterfall — Development branch
 
-Winterfall is a native Windows desktop snowfall overlay. It runs independently of other applications and does not modify game files, read application memory, inject DLLs, or use app-specific APIs.
+This branch contains the next set of changes after the stable `main` baseline. It is intended for testing and review; it is not a stable release.
 
-## What's new
+## Changes under development
 
-- Snow renders across the full virtual desktop, including browsers, chat apps, and games.
-- Captures the visible desktop through the Windows desktop DC (GDI), independently for each connected monitor.
-- A more conservative HUD detector prioritizes screen-docked panels and controls, rejecting short text strokes and unsupported scene geometry.
-- Framed panels are accepted only when horizontal edges have matching vertical side support.
-- Snow accumulation is preserved when detected surfaces move slightly.
-- Animation is paced by the desktop compositor; duplicate software frame limiting has been removed.
-- The system tray reports detected UI edges, measured FPS, and snowflake collisions.
-- Left-click toggles pause; right-click opens the status menu; Exit closes Winterfall.
+- **Stage 12 — graphics recovery:** paced recovery after Direct3D device loss, without a busy loop.
+- **Stage 13 — snow and surface tracking:** smooth, continuous snow accumulation instead of visible square cells; detected surface identities reset when the foreground window changes, preventing a surface from being carried between unrelated windows.
+- Existing external-overlay restrictions remain unchanged: no DLL injection, process-memory access, game-file modification, or game-specific APIs.
 
-## Detection limits
+## Verification status
 
-Surface detection is visual and geometric, not semantic. It favors panels and controls docked to screen edges, plus clearly framed central panels. Some HUD elements can still be missed, especially when they have no long horizontal border or no visible side support. This conservative behavior is intentional: fewer false surfaces are preferable to snow sticking to arbitrary scenery or text.
+The Windows x64 build and all three native regression tests passed in GitHub Actions for the current development snapshot. Visual/runtime testing on the target laptop is still pending.
 
-Exclusive full-screen apps can cover external overlays; borderless windowed mode is recommended.
+Do not treat this branch as a stable release until that runtime check is complete.
 
-## Performance
+## Repository layout
 
-Desktop capture and analysis are rate-limited to about one capture per second per monitor and run independently of the animation loop. Rendering is synchronized with the desktop compositor rather than forced to a separate software frame cap. Actual FPS depends on the display mode, driver, and available GPU/CPU time.
-
-## Build
-
-GitHub Actions builds the Windows x64 executable. No local compiler, CMake, or Python installation is required.
+- `review-source/` — readable source reconstructed from the verified source fragments and patch stages.
+- `.github/source/` — versioned, checksum-verified source and patch fragments used by the Windows build workflows.
+- `.github/workflows/` — source restoration, compilation, and test automation.
