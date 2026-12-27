@@ -25,6 +25,26 @@ jobs:
           if ($parts.Count -ne 11) {
             throw "Expected 11 stage 05 source archive parts, found $($parts.Count)."
           }
+          $expected = @{
+            "stage05-01.b64" = "da96a230e68184d3f04139cc6176d703c0cd7cc0cf9269f184ca079655a7aba7"
+            "stage05-02.b64" = "6b77911aedee7cf9862e86c4373532346e30f5da9d0f9103dc57054c97062e75"
+            "stage05-03.b64" = "08775138f072125c52a44d263cdcebd5d1ea08e1c26744b045d107428d86021b"
+            "stage05-04a.b64" = "46a33b51280578548a4b8350223f0f5de67551f6df44881b947d0d8636e3f2b7"
+            "stage05-04b.b64" = "7ea29ec53e23a8b3e4a19a453ed43b736a5b7ad058f0d41e27477558e3cf66b9"
+            "stage05-04c.b64" = "12d7950c3cfe914ca2ecf256ae8f6d9f9bd4897a894e4a468653bb347c64d863"
+            "stage05-04d.b64" = "c8b7ea2e5f2b2cc2e957860240e329a50755955f2fdbeccccdd9d035df76363b"
+            "stage05-04e1.b64" = "46952ee3dfbb6b9b783e25db569b572513b99cfac220a8c9caa279ca05c18760"
+            "stage05-04e2.b64" = "0db18afaa99233aa71c2d883906de895795b4103990ac5f516f0b2ba63ba7aef"
+            "stage05-04e3a.b64" = "b05c01358fece68dd1ef3cf7f6a1eb2f7b65c026f30f54d554f564360c49992d"
+            "stage05-04e3b.b64" = "847d4ac097a79e4e55fa5b195baec4b1a4b5bb960f39a96502888b33371dd874"
+          }
+          foreach ($name in $expected.Keys) {
+            $path = Join-Path ".github/source" $name
+            $actual = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) {
+              throw "Source fragment checksum mismatch: $name (actual $actual)"
+            }
+          }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
           }) -join ""
