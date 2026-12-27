@@ -229,7 +229,7 @@ jobs:
           retention-days: 14
 
       - name: Remove superseded branch refs after verified build
-        if: github.ref == 'refs/heads/develop' && github.event_name == 'push' && github.event.head_commit.message == 'chore: normalize Winterfall branches'
+        if: "${{ github.ref == 'refs/heads/develop' && github.event_name == 'push' && github.event.head_commit.message == 'chore: normalize Winterfall branches' }}"
         shell: pwsh
         run: |
           git push origin --delete claude-audit-source claude/fix-graphics-recovery winterfall-stage20
