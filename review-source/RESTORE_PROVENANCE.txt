@@ -1,7 +1,7 @@
-Restored source for independent review.
+Restored development source snapshot.
 
-Origin branch: claude/fix-graphics-recovery
-Origin commit: 9d1e720de57dc2f40af2cd769222c757d4f75458
+Origin branch: develop
+Origin commit: f93ede17ae5fa29b10eaebeff55e127de3585495
 Base source: Stage 09 archive, SHA-256 c497207045f382f075d8c0a627399ce6c5f943ae1e53301fd543fa81bb56cd79
 Applied Stage 10 patch: SHA-256 47c9313cd9d9b771e25b25465dd4de7277ee509be9ad11d0d9600a3f3096e2db
 Applied Stage 11 patch: SHA-256 1cf897f569d99c358c5fa79cfa0f957c24a154aaabf68ddb9583811c0ea0c3d2
