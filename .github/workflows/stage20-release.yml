@@ -86,6 +86,14 @@ jobs:
           }
           tar -xzf $archive -C "$env:WINTERFALL_SOURCE"
 
+      - name: Add user documentation to source tree
+        shell: pwsh
+        run: |
+          Copy-Item "README.md" (Join-Path $env:WINTERFALL_SOURCE "README.md") -Force
+          $docs = Join-Path $env:WINTERFALL_SOURCE "docs"
+          New-Item -ItemType Directory -Path $docs -Force | Out-Null
+          Copy-Item "docs/USER_GUIDE_UK.md" (Join-Path $docs "USER_GUIDE_UK.md") -Force
+
       - name: Show Windows toolchain versions
         shell: pwsh
         run: |
