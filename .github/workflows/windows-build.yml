@@ -2,9 +2,10 @@ name: Windows x64 build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/fix-graphics-recovery']
     paths:
       - '.github/source/READY'
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -152,10 +153,10 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — persistent per-monitor UI surface IDs, smoothed geometry, short-dropout retention, and automated detector/tracker tests."
+          gh release create $tag "build/Release/Winterfall.exe" --title "Winterfall build $env:GITHUB_RUN_NUMBER" --notes "Winterfall 0.9.0 — Stage 11 persistent surface tracking and Stage 12 graphics device recovery (B2)."
