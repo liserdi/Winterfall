@@ -5,9 +5,6 @@ on:
     branches: [main]
     paths:
       - '.github/source/READY'
-  pull_request:
-    paths:
-      - '.github/source/READY'
   workflow_dispatch:
 
 permissions:
@@ -25,8 +22,8 @@ jobs:
         shell: pwsh
         run: |
           $parts = Get-ChildItem ".github/source" -Filter "part-*.b64" | Sort-Object Name
-          if ($parts.Count -ne 11) {
-            throw "Expected 11 source archive parts, found $($parts.Count)."
+          if ($parts.Count -ne 9) {
+            throw "Expected 9 source archive parts, found $($parts.Count)."
           }
           $base64 = ($parts | ForEach-Object {
             [System.IO.File]::ReadAllText($_.FullName).Trim()
@@ -34,7 +31,7 @@ jobs:
           $archivePath = Join-Path $env:RUNNER_TEMP "Winterfall_Source.zip"
           [System.IO.File]::WriteAllBytes($archivePath, [Convert]::FromBase64String($base64))
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne "bbbe90aa91be93edd22c828b2bda8d289122f57929c8f51f4d013303b4822200") {
+          if ($hash -ne "7f3a8cd94d47252d7b536001c8540bde308a92969272ba7862326513ce04e0a5") {
             throw "Source archive checksum mismatch: $hash"
           }
           $extractPath = Join-Path $env:RUNNER_TEMP "Winterfall_Source"
